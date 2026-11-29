@@ -1,0 +1,55 @@
+# Kaarigar Hisaab
+
+A voice-first wage, piece-rate and material diary for home-based women workers
+(embroidery, zari, agarbatti, papad, kite making, garment finishing). She speaks one
+sentence per event; the app keeps a per-contractor ledger, computes dues with
+deterministic code, flags quiet rate cuts and unreturned rejections, reads everything
+back in Gujarati or Hindi, and produces a polite WhatsApp statement.
+
+Live: _URL added after first deploy_
+
+## Docs
+
+- [docs/PLAN.md](docs/PLAN.md): build phases, status, decisions, how we split work
+- [docs/PRODUCT.md](docs/PRODUCT.md): users, flows, features, demo data
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): stack, data model, AI contract
+- [docs/DESIGN.md](docs/DESIGN.md): design system and screens
+- [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md): Cloud Run setup
+
+## Local setup
+
+Requires Python 3.12. No Node or npm.
+
+```bash
+python3.12 -m venv .venv
+# Windows: .venv\Scripts\activate    macOS/Linux: source .venv/bin/activate
+pip install -e ".[dev]"
+cp .env.example .env          # add your GEMINI_API_KEY
+uvicorn app.main:app --reload
+```
+
+Open http://localhost:8000. Health check: http://localhost:8000/healthz.
+
+## CSS (Tailwind standalone CLI)
+
+Download the Tailwind **v4.1.11** standalone binary for your OS from
+https://github.com/tailwindlabs/tailwindcss/releases/tag/v4.1.11 into the repo root,
+named `tailwindcss` (or `tailwindcss.exe` on Windows). It is git-ignored.
+
+```bash
+./tailwindcss -i app/static/css/input.css -o app/static/css/app.css --minify
+# while editing templates:
+./tailwindcss -i app/static/css/input.css -o app/static/css/app.css --watch
+```
+
+Commit the rebuilt `app/static/css/app.css`.
+
+## Checks
+
+```bash
+ruff format . && ruff check . && pytest -q
+```
+
+## Deploy
+
+See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).

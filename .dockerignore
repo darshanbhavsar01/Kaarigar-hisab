@@ -1,0 +1,16 @@
+.git
+.venv
+venv
+tests
+docs
+__pycache__
+*.py[cod]
+.pytest_cache
+.ruff_cache
+.env
+.env.*
+*.db
+*.sqlite*
+data/
+tts_cache/
+tailwindcss*

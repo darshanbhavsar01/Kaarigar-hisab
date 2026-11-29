@@ -1,0 +1,83 @@
+@import "tailwindcss";
+
+/* Scan Jinja templates and Python (i18n/partials may build class names) for utilities. */
+@source "../../templates";
+@source "../../**/*.py";
+
+@font-face {
+  font-family: "Inter";
+  src: url("/static/fonts/inter-latin-wght-normal.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Noto Sans Gujarati";
+  src: url("/static/fonts/noto-sans-gujarati-gujarati-wght-normal.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Noto Sans Devanagari";
+  src: url("/static/fonts/noto-sans-devanagari-devanagari-wght-normal.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+/* Design tokens from docs/DESIGN.md section 2. Tailwind v4 maps these to utilities,
+   e.g. --color-brand -> bg-brand / text-brand. */
+@theme {
+  --color-bg: #f7f7f5;
+  --color-surface: #ffffff;
+  --color-border: #e6e4df;
+  --color-text: #1c1b1a;
+  --color-text-muted: #6b6862;
+  --color-brand: #3730a3;
+  --color-brand-soft: #eef0ff;
+  --color-success: #15803d;
+  --color-success-soft: #eaf7ee;
+  --color-warning: #b45309;
+  --color-warning-soft: #fff6e5;
+  --color-danger: #b91c1c;
+  --color-danger-soft: #fdecec;
+
+  --font-sans: "Inter", "Noto Sans Gujarati", "Noto Sans Devanagari", system-ui, sans-serif;
+
+  --text-display: 36px;
+  --text-display--line-height: 40px;
+  --text-display--font-weight: 600;
+  --text-h1: 24px;
+  --text-h1--line-height: 32px;
+  --text-h2: 20px;
+  --text-h2--line-height: 28px;
+  --text-body: 17px;
+  --text-body--line-height: 26px;
+  --text-label: 15px;
+  --text-label--line-height: 22px;
+  --text-caption: 13px;
+  --text-caption--line-height: 18px;
+
+  --radius-card: 16px;
+  --radius-btn: 12px;
+}
+
+@layer base {
+  html {
+    background: var(--color-bg);
+    color: var(--color-text);
+  }
+  body {
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
+  }
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      transition-duration: 0ms !important;
+      animation-duration: 0ms !important;
+    }
+  }
+}

@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+*.egg-info/
+build/
+dist/
+htmlcov/
+
+# Env and secrets
+.env
+.env.*
+!.env.example
+*.json.key
+service-account*.json
+
+# Data
+*.db
+*.sqlite
+*.sqlite3
+data/
+tts_cache/
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
+
+# Tailwind standalone binary
+tailwindcss
+tailwindcss-*
+tailwindcss.exe
