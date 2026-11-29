@@ -1,8 +1,37 @@
-"""Runtime settings, loaded from environment variables (and `.env` locally)."""
+"""Runtime settings (from env vars / `.env`) and fixed business tables."""
 
+from dataclasses import dataclass
+from datetime import date
+from decimal import Decimal
 from functools import lru_cache
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# Contractor-level and batch-level rejection share that raises the red flag.
+REJECTION_ALERT_THRESHOLD = Decimal("0.10")
+
+
+@dataclass(frozen=True)
+class WageRate:
+    """A minimum daily wage benchmark valid from `start` to `end` inclusive."""
+
+    region: str
+    skill: str
+    daily: Decimal
+    start: date
+    end: date
+
+
+# Gujarat Zone I minimum wage (basic + special allowance), shown as a benchmark only.
+# Add a new row when the next notification comes out; never edit past rows.
+WAGE_TABLE: tuple[WageRate, ...] = (
+    WageRate(
+        "Gujarat Zone I", "unskilled", Decimal("524.50"), date(2026, 10, 1), date(2027, 3, 31)
+    ),
+    WageRate(
+        "Gujarat Zone I", "semi_skilled", Decimal("534.50"), date(2026, 10, 1), date(2027, 3, 31)
+    ),
+)
 
 
 class Settings(BaseSettings):

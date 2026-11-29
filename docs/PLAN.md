@@ -14,7 +14,7 @@ still have a working demo.
 | --- | --- | --- |
 | 0 | Skeleton, tooling, `/healthz`, Cloud Run | Code done; first deploy pending billing |
 | 0.5 | LLM failover chain (2 Gemini keys x 3 models, then Groq) | Done |
-| 1 | Ledger engine + alerts, 100% tested | Todo |
+| 1 | Ledger engine + alerts, 100% tested | Done |
 | 2 | Data model, demo seed, read-only screens | Todo |
 | 3 | Voice compose: extract, ask-back, confirm, save | Todo |
 | 4 | Suno (TTS) and WhatsApp statement | Todo |
@@ -41,27 +41,32 @@ Update the Status column in the same commit that finishes a phase.
 
 ## Phase 1: Ledger engine and alerts (the foundation)
 
-Pure Python, no DB, no AI. Everything uses `Decimal` quantised to 0.01.
+Pure Python, no DB, no AI. Money is `Decimal` quantised to 0.01, rounding half-up.
 
 - `app/ledger/engine.py`
-  - Inputs are small frozen dataclasses (`BatchIn`, `ReturnIn`, `RejectionIn`,
-    `PaymentIn`) so the module never imports SQLModel.
-  - `pending(batch)`, `earned(batch)`, `rejection_rate(...)`,
-    `contractor_due(batches, payments)`, `match_batch_fifo(open_batches, item=None)`.
-  - `format_inr(Decimal) -> "₹1,23,456.50"` (Indian grouping) lives in `app/i18n/`.
+  - Inputs are frozen dataclasses (`BatchIn`, `ReturnIn`, `RejectionIn`, `PaymentIn`)
+    so the module never imports SQLModel. They validate themselves and raise
+    `LedgerError` for impossible numbers (more pieces back than given, negative money).
+  - `returned`, `rejected`, `pending`, `is_open`, `earned(batch, start, end)` (by return
+    date), `rejection_rate`, `batch_rejection_rate`, `summarize(batches, payments)`
+    -> `ContractorSummary` (earned, paid, agreed/disputed deductions, due, pending...).
+  - `check_can_add(batch, pieces)`: call before saving a return/rejection.
+  - `match_batch_fifo(batches, item=None)`: oldest open batch, ties broken by id.
+  - `latest_rate(batches, contractor_id, item)`: the "suggested" rate for Phase 3.
+  - `earnings_between(batches, start, end)`: for the Earnings screen and fair wage.
 - `app/ledger/alerts.py`
-  - `rate_cut(batches)`: amber when a new batch's rate < previous rate, same contractor + item.
-  - `unreturned_rejection(...)`: red when any rejection has `material_returned=False`
-    or contractor rejection rate >= 10%.
-  - `fair_wage(earned, working_days, on_date)`: compares daily average with the wage
-    table in `config.py` (effective-dated; Gujarat Zone I, 1 Oct 2026 to 31 Mar 2027:
-    unskilled ₹524.50, semi-skilled ₹534.50). Labelled a benchmark, not a legal claim.
-- `tests/test_ledger.py`, `tests/test_alerts.py`: table-driven. Must include:
-  - the seed case: Rameshbhai due **₹640** (earned ₹1,340, paid ₹700);
-  - fair wage **₹268/day** over 5 days;
-  - rate cut ₹3.00 -> ₹2.50 on Aari embroidery;
-  - batch 1 red flag (20 rejected, material not returned, 10%).
-- Gate: `pytest --cov=app/ledger --cov-fail-under=100`.
+  - `rate_cuts(batches)` and `rate_cut_for_new(...)` -> `RateCut` (amber).
+  - `rejection_alerts(contractor_id, batches)` -> `UnreturnedMaterial` (red, per batch,
+    pieces kept) and `HighRejection` (red, per batch and contractor-wide, >= 10%).
+  - `contractor_alerts(...)`: all of the above, red first.
+  - `fair_wage(earned, working_days, on)` -> `FairWage(daily_average, benchmark, ratio)`
+    using `WAGE_TABLE` in `config.py` (effective-dated rows). A benchmark, not a legal claim.
+- `app/i18n/numbers.py`: `format_inr` (₹1,23,456.50; whole rupees drop `.00` unless
+  `always_paise=True`, used for rates) and `format_percent`.
+- Tests: `tests/test_ledger.py`, `tests/test_alerts.py`, `tests/test_numbers.py`, with the
+  demo ledger in `tests/demo_case.py`. Pinned: Rameshbhai due **₹640** (earned ₹1,340,
+  paid ₹700), **₹268/day** (51.1% of ₹524.50), rate cut ₹3.00 -> ₹2.50, batch 1 red flags.
+- Gate: `pytest -q --cov=app.ledger --cov=app.i18n.numbers --cov-fail-under=100`.
 
 ## Phase 2: Data model, demo seed, read-only screens
 
@@ -139,7 +144,12 @@ statement, offline draft queue, Litestream backup of SQLite to GCS.
 4. **Tailwind v4.** Tokens live in `app/static/css/input.css` under `@theme` (v4 has no
    JS config file). Utilities are named after tokens: `bg-brand`, `text-text-muted`,
    `rounded-card`, `text-display`.
-5. **Confirm token.** Signed with `SECRET_KEY` via itsdangerous, expires after 10 minutes,
+5. **Rejection red flag granularity.** Besides the spec's contractor-wide >= 10% rule,
+   a single batch at >= 10% also raises `HighRejection` (with its `batch_id`). This is
+   what makes demo batch 1 red: contractor-wide it is only 4.7%.
+6. **Over-payment.** If paid + agreed deductions exceed earnings, `due` goes negative
+   (an advance she owes back); the UI shows it as "advance", never hides it.
+7. **Confirm token.** Signed with `SECRET_KEY` via itsdangerous, expires after 10 minutes,
    so nothing is stored server-side until she confirms.
 
 ## Working together
