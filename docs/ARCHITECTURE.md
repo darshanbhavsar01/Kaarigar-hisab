@@ -14,9 +14,10 @@
 app/
   main.py                 # app factory, routers, startup seed, health check
   config.py               # pydantic-settings: env vars, wage tables, thresholds
-  db.py                   # engine, session dependency
+  db.py                   # engine, session dependency (DbSession)
+  web.py                  # templates + filters (inr, pct, fdate), worker cookie, render()
   models.py               # SQLModel tables
-  schemas.py              # Pydantic: ParsedEvent, ConfirmView, LedgerView, ...
+  schemas.py              # view models (HomeView, ContractorCard, ...); ParsedEvent in Phase 3
   ledger/
     engine.py             # pure functions: pending, earned, due, rejection_rate
     alerts.py             # rate_cut, unreturned_rejection, fair_wage
@@ -27,10 +28,11 @@ app/
     prompts.py            # system prompt + few-shot examples (gu/hi/hinglish)
     tts.py                # Cloud TTS with cache
   services/
+    ledger_view.py        # DB rows -> ledger inputs -> view models (no maths in routes)
     events.py             # apply confirmed ParsedEvent to DB (batch matching FIFO)
     statements.py         # WhatsApp text builder (polite templates)
-  i18n/{en,hi,gu}.py      # all UI strings, number formatting helpers
-  routers/                # onboarding, home, compose, contractors, earnings, share, settings
+  i18n/{en,hi,gu,hinglish}.py  # all UI strings + month names; numbers.py formats ₹ and %
+  routers/                # onboarding.py, pages.py (home, contractors, earnings, settings); compose, share later
   templates/
     base.html
     pages/                # full pages
@@ -51,14 +53,17 @@ README.md
 ## Data model (SQLModel)
 | Table | Fields |
 | --- | --- |
-| Worker | id, name, phone?, language (gu/hi/hinglish), pin_hash?, upi_id?, created_at |
+| Worker | id, name, phone?, language (gu/hi/hinglish), pin_hash?, upi_id?, is_demo, created_at |
 | Contractor | id, worker_id, name, phone?, created_at |
 | Batch | id, contractor_id, item, pieces_in, rate_per_piece (Decimal), date, status (open/closed) |
 | ReturnEntry | id, batch_id, pieces_returned, date |
 | Rejection | id, batch_id, pieces, reason?, material_returned (bool), date |
-| Payment | id, contractor_id, amount, deduction_amount, deduction_reason?, date |
+| Payment | id, contractor_id, amount, deduction_amount, deduction_reason?, deduction_agreed, date |
 | WorkDay | id, worker_id, date (for fair-wage denominator; auto-marked on any event) |
 | VoiceLog | id, worker_id, raw_text, parsed_json, event_type, confirmed (bool), created_at |
+
+Money columns use a `DecimalText` type (stored as exact text) so SQLite never rounds
+through float. Batch `status` is not stored: open/closed is computed from pending pieces.
 
 ## AI extraction contract
 `ParsedEvent` (Pydantic, every field optional except `event_type`):

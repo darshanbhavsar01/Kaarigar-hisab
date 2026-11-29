@@ -15,7 +15,7 @@ still have a working demo.
 | 0 | Skeleton, tooling, `/healthz`, Cloud Run | Code done; first deploy pending billing |
 | 0.5 | LLM failover chain (2 Gemini keys x 3 models, then Groq) | Done |
 | 1 | Ledger engine + alerts, 100% tested | Done |
-| 2 | Data model, demo seed, read-only screens | Todo |
+| 2 | Data model, demo seed, read-only screens | Done |
 | 3 | Voice compose: extract, ask-back, confirm, save | Todo |
 | 4 | Suno (TTS) and WhatsApp statement | Todo |
 | 5 | P0.5 polish: earnings, fair-wage meter, alert banners, quality bar | Todo |
@@ -78,6 +78,23 @@ Pure Python, no DB, no AI. Money is `Decimal` quantised to 0.01, rounding half-u
 - Screens (follow DESIGN.md exactly): onboarding (language cards, then name), Home
   (Kul baaki hero, alerts strip, recent activity), Contractors list, Contractor detail
   (stats, alerts, batch timeline, payments), bottom nav. Composer shown but inert.
+
+As built:
+- Who is using the app: a signed cookie (`kh_worker`, itsdangerous) holds the worker id;
+  no cookie -> `/onboarding` (HTMX requests get an `HX-Redirect` header instead).
+- "Demo dekhiye (Sunita ben)" on onboarding logs straight into the seeded demo worker.
+  The demo worker starts in Hinglish (readable for judges); Settings switches language.
+- Seed dates are relative to today: Rameshbhai on 5 working days in the last 10 days,
+  Sethji ~40 days ago, so the ₹268/day figure holds on any judging day.
+- Home alert strip: max 2, red first, at most one per batch, so the demo shows the
+  unreturned-material flag and the rate cut.
+- Settings already has the language switch and "change user" (logout).
+- Earnings is a placeholder until Phase 5; "Hisaab bhejo" and the composer Send button
+  are visibly disabled until Phases 4 and 3.
+- Icons: Lucide 0.460.0 SVGs in `app/templates/icons/`, stroke 1.75, via the `icon()` macro
+  in `partials/ui.html`. CSS is 17.6 KB.
+- Tests: `tests/conftest.py` (in-memory DB, `client`, `demo_client`),
+  `test_seed_and_views.py`, `test_pages.py`.
 
 ## Phase 3: Voice compose pipeline (the core of the demo)
 

@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% from "partials/ui.html" import icon, status_pill, due_amount, alert_banner %}
+{% block title %}{{ d.card.name }} · {{ t.app_name }}{% endblock %}
+{% block bottom_pad %}pb-64{% endblock %}
+{% block content %}
+<a href="/contractors" class="mt-4 inline-flex min-h-12 items-center text-label font-medium text-text-muted">
+  {{ icon("chevron-left", "size-5") }}{{ t.back }}
+</a>
+
+<header class="rounded-card border border-border bg-surface p-5">
+  <div class="flex items-start justify-between gap-3">
+    <h1 class="text-h1 font-semibold">{{ d.card.name }}</h1>
+    {{ status_pill(d.card.status, t) }}
+  </div>
+  <p class="mt-4 text-label font-medium text-text-muted">{{ t.due }}</p>
+  <p>{{ due_amount(d.summary.due, d.card.status, t, "text-display") }}</p>
+  <dl class="mt-4 grid grid-cols-2 gap-x-3 gap-y-4 border-t border-border pt-4">
+    <div><dt class="text-caption text-text-muted">{{ t.earned }}</dt><dd class="num text-h2 font-semibold">{{ d.summary.earned | inr }}</dd></div>
+    <div><dt class="text-caption text-text-muted">{{ t.paid }}</dt><dd class="num text-h2 font-semibold">{{ d.summary.paid | inr }}</dd></div>
+    <div><dt class="text-caption text-text-muted">{{ t.pending }}</dt><dd class="num text-h2 font-semibold">{{ d.summary.pending }}</dd></div>
+    <div><dt class="text-caption text-text-muted">{{ t.rejection }}</dt><dd class="num text-h2 font-semibold">{{ d.summary.rejection_rate | pct }}</dd></div>
+  </dl>
+  <button type="button" disabled title="{{ t.coming_soon }}"
+          class="mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-btn bg-brand text-label font-semibold text-white disabled:opacity-60">
+    {{ icon("share-2", "size-5") }}{{ t.share_statement }}
+  </button>
+</header>
+
+{% if d.alerts %}
+<ul class="mt-4 space-y-3">
+  {% for alert in d.alerts %}<li>{{ alert_banner(alert) }}</li>{% endfor %}
+</ul>
+{% endif %}
+
+<section class="mt-6" aria-labelledby="batches-title">
+  <h2 id="batches-title" class="text-h2 font-semibold">{{ t.batches_title }}</h2>
+  {% if d.batches %}
+  <ul class="mt-3 space-y-3">
+    {% for b in d.batches %}<li>{% include "partials/batch_row.html" %}</li>{% endfor %}
+  </ul>
+  {% else %}
+  <p class="mt-3 text-body text-text-muted">{{ t.no_batches }}</p>
+  {% endif %}
+</section>
+
+<section class="mt-6" aria-labelledby="payments-title">
+  <h2 id="payments-title" class="text-h2 font-semibold">{{ t.payments_title }}</h2>
+  {% if d.payments %}
+  <ul class="mt-3 divide-y divide-border rounded-card border border-border bg-surface">
+    {% for p in d.payments %}
+    <li class="flex min-h-14 items-center gap-3 px-4 py-3">
+      <span class="text-success">{{ icon("banknote") }}</span>
+      <div class="flex-1">
+        <p class="num text-body font-semibold">{{ p.amount | inr }}</p>
+        {% if p.deduction > 0 %}
+        <p class="text-caption {{ 'text-warning' if not p.deduction_agreed else 'text-text-muted' }}">
+          {{ t.deducted.format(amount=p.deduction | inr) }}{% if p.deduction_reason %} · {{ p.deduction_reason }}{% endif %}{% if not p.deduction_agreed %} · {{ t.not_agreed }}{% endif %}
+        </p>
+        {% endif %}
+      </div>
+      <span class="text-caption text-text-muted">{{ p.date | fdate(lang) }}</span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="mt-3 text-body text-text-muted">{{ t.no_payments }}</p>
+  {% endif %}
+</section>
+{% endblock %}
+{% block composer %}{% include "partials/composer.html" %}{% endblock %}

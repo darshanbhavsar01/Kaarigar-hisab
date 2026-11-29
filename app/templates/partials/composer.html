@@ -1,0 +1,20 @@
+{% from "partials/ui.html" import icon %}
+{# Docked voice composer. A plain textarea so Wispr Flow can dictate into it.
+   Sending is wired up in Phase 3 (POST /compose). #}
+<div class="fixed inset-x-0 bottom-16 z-10 mx-auto max-w-[480px] px-4 pb-3">
+  <form id="composer" class="rounded-card border border-border bg-surface p-3 shadow-[0_8px_24px_rgba(28,27,26,0.08)]">
+    <label for="composer-text" class="sr-only">{{ t.composer_label }}</label>
+    <textarea id="composer-text" name="text" rows="2"
+              placeholder="{{ t.composer_placeholder }}"
+              class="block w-full resize-none rounded-btn border-0 bg-transparent px-1 text-body placeholder:text-text-muted focus:outline-none"></textarea>
+    <div class="mt-2 flex items-center justify-between gap-3">
+      <span class="inline-flex items-center gap-1.5 rounded-full bg-brand-soft px-3 py-1 text-caption font-medium text-brand">
+        {{ icon("mic", "size-4") }}{{ t.composer_hint }}
+      </span>
+      <button type="submit" disabled title="{{ t.coming_soon }}"
+              class="inline-flex min-h-12 items-center gap-2 rounded-btn bg-brand px-5 text-label font-semibold text-white disabled:opacity-60">
+        {{ icon("send", "size-5") }}{{ t.send }}
+      </button>
+    </div>
+  </form>
+</div>

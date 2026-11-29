@@ -1,0 +1,42 @@
+{# Small shared building blocks. Import with: {% from "partials/ui.html" import icon, ... %} #}
+
+{% macro icon(name, cls="size-6") -%}
+<span class="inline-flex shrink-0 {{ cls }} [&>svg]:size-full">{% include "icons/" ~ name ~ ".svg" %}</span>
+{%- endmacro %}
+
+{% macro status_pill(status, t) -%}
+{% set styles = {
+  "settled": "bg-success-soft text-success",
+  "due": "bg-brand-soft text-brand",
+  "at_risk": "bg-danger-soft text-danger",
+} %}
+<span class="inline-flex items-center rounded-full px-3 py-1 text-caption font-medium {{ styles[status] }}">
+  {{ t["status_" ~ status] }}
+</span>
+{%- endmacro %}
+
+{% macro due_amount(due, status, t, cls="text-h2 font-semibold") -%}
+{% set color = {"settled": "text-success", "due": "text-text", "at_risk": "text-danger"}[status] %}
+{% if due < 0 %}
+<span class="num {{ cls }} text-text">{{ (-due) | inr }}</span>
+<span class="block text-caption text-text-muted">{{ t.advance }}</span>
+{% else %}
+<span class="num {{ cls }} {{ color }}">{{ due | inr }}</span>
+{% endif %}
+{%- endmacro %}
+
+{% macro alert_banner(alert) -%}
+{% set soft = "bg-danger-soft" if alert.severity == "danger" else "bg-warning-soft" %}
+{% set ink = "text-danger" if alert.severity == "danger" else "text-warning" %}
+<div class="flex items-start gap-3 rounded-card {{ soft }} p-4" role="note">
+  <span class="{{ ink }} mt-0.5">{{ icon("circle-alert" if alert.severity == "danger" else "triangle-alert") }}</span>
+  <p class="text-body">{{ alert.text }}</p>
+</div>
+{%- endmacro %}
+
+{% macro empty_state(message, example) -%}
+<div class="rounded-card border border-dashed border-border bg-surface p-5 text-center">
+  <p class="text-body text-text-muted">{{ message }}</p>
+  <p class="mt-2 text-body font-medium">“{{ example }}”</p>
+</div>
+{%- endmacro %}

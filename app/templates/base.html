@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="{{ lang | default('hi') }}">
+<html lang="{{ html_lang }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -11,8 +11,10 @@
   <script src="/static/js/alpine.min.js" defer></script>
 </head>
 <body class="bg-bg text-text font-sans antialiased">
-  <main class="mx-auto min-h-screen max-w-[480px] bg-bg px-4 pb-40">
+  <main class="mx-auto min-h-screen max-w-[480px] px-4 {% if nav %}{% block bottom_pad %}pb-28{% endblock %}{% else %}pb-10{% endif %}">
     {% block content %}{% endblock %}
   </main>
+  {% block composer %}{% endblock %}
+  {% if nav %}{% include "partials/nav.html" %}{% endif %}
 </body>
 </html>

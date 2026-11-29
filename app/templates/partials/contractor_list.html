@@ -1,0 +1,12 @@
+{% from "partials/ui.html" import empty_state %}
+<div id="contractor-list">
+  {% if cards %}
+  <ul class="space-y-3">
+    {% for card in cards %}<li>{% include "partials/contractor_card.html" %}</li>{% endfor %}
+  </ul>
+  {% elif q %}
+  <p class="rounded-card border border-border bg-surface p-5 text-center text-body text-text-muted">{{ t.no_match }}</p>
+  {% else %}
+  {{ empty_state(t.empty_contractors, t.example_phrase) }}
+  {% endif %}
+</div>

@@ -1,0 +1,22 @@
+{% from "partials/ui.html" import icon %}
+{% set tabs = [
+  ("home", "/", "house", t.nav_home),
+  ("contractors", "/contractors", "users", t.nav_contractors),
+  ("earnings", "/earnings", "wallet", t.nav_earnings),
+  ("settings", "/settings", "settings", t.nav_settings),
+] %}
+<nav class="fixed inset-x-0 bottom-0 z-20 mx-auto max-w-[480px] border-t border-border bg-surface" aria-label="Main">
+  <ul class="grid grid-cols-4">
+    {% for key, href, ico, label in tabs %}
+    {% set active = nav == key %}
+    <li>
+      <a href="{{ href }}"
+         class="flex min-h-16 flex-col items-center justify-center gap-1 text-caption font-medium {{ 'text-brand' if active else 'text-text-muted' }}"
+         {% if active %}aria-current="page"{% endif %}>
+        {{ icon(ico) }}
+        <span>{{ label }}</span>
+      </a>
+    </li>
+    {% endfor %}
+  </ul>
+</nav>

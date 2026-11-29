@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% from "partials/ui.html" import icon %}
+{% block content %}
+<section class="pt-12">
+  <p class="text-label font-medium text-brand">{{ t.app_name }}</p>
+  <h1 class="mt-2 text-h1 font-semibold">
+    {% for title in titles %}<span class="block">{{ title }}</span>{% endfor %}
+  </h1>
+  <ul class="mt-8 space-y-3">
+    {% for code, native in languages %}
+    <li>
+      <a href="/onboarding/name?lang={{ code }}"
+         class="flex min-h-20 items-center justify-between rounded-card border border-border bg-surface px-5 text-h1 font-semibold hover:border-brand focus-visible:outline-2 focus-visible:outline-brand">
+        <span lang="{{ 'hi-Latn' if code == 'hinglish' else code }}">{{ native }}</span>
+        <span class="text-text-muted">{{ icon("chevron-right") }}</span>
+      </a>
+    </li>
+    {% endfor %}
+  </ul>
+  <form method="post" action="/onboarding/demo" class="mt-10 text-center">
+    <button type="submit" class="min-h-12 rounded-btn px-4 text-label font-medium text-brand underline-offset-4 hover:underline">
+      {{ t.try_demo }}
+    </button>
+  </form>
+</section>
+{% endblock %}

@@ -30,6 +30,10 @@ uvicorn app.main:app --reload
 
 Open http://localhost:8000. Health check: http://localhost:8000/healthz.
 
+On the first screen, tap **Demo dekhiye (Sunita ben)** to open the seeded demo ledger
+(Rameshbhai due ₹640), or pick a language and enter a name to start an empty one.
+The local database is `data/kaarigar.db`; delete it to start fresh.
+
 ## CSS (Tailwind standalone CLI)
 
 Download the Tailwind **v4.1.11** standalone binary for your OS from

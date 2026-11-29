@@ -1,0 +1,28 @@
+{% from "partials/ui.html" import icon %}
+<article class="rounded-card border border-border bg-surface p-4">
+  <div class="flex items-start justify-between gap-3">
+    <div>
+      <h3 class="text-body font-semibold">{{ b.item }}</h3>
+      <p class="text-caption text-text-muted">{{ b.date | fdate(lang) }} · <span class="num">{{ b.rate | inr(always_paise=True) }}</span> {{ t.per_piece }}</p>
+    </div>
+    <div class="flex items-center gap-2">
+      {% if b.alert_severity %}
+      <span class="{{ 'text-danger' if b.alert_severity == 'danger' else 'text-warning' }}">
+        {{ icon("circle-alert" if b.alert_severity == "danger" else "triangle-alert", "size-5") }}
+      </span>
+      {% endif %}
+      <span class="num text-body font-semibold">{{ b.earned | inr }}</span>
+    </div>
+  </div>
+  {# Segmented bar: returned (green), rejected (red), pending (neutral). #}
+  <div class="mt-3 flex h-2.5 overflow-hidden rounded-full bg-border" aria-hidden="true">
+    <span class="bg-success" style="width: {{ b.bar[0] }}%"></span>
+    <span class="bg-danger" style="width: {{ b.bar[1] }}%"></span>
+  </div>
+  <dl class="mt-2 grid grid-cols-4 gap-2 text-caption">
+    <div><dt class="text-text-muted">{{ t.label_in }}</dt><dd class="num text-label font-semibold">{{ b.pieces_in }}</dd></div>
+    <div><dt class="text-text-muted">{{ t.label_returned }}</dt><dd class="num text-label font-semibold text-success">{{ b.returned }}</dd></div>
+    <div><dt class="text-text-muted">{{ t.label_rejected }}</dt><dd class="num text-label font-semibold {{ 'text-danger' if b.rejected else '' }}">{{ b.rejected }}</dd></div>
+    <div><dt class="text-text-muted">{{ t.label_pending }}</dt><dd class="num text-label font-semibold">{{ b.pending }}</dd></div>
+  </dl>
+</article>

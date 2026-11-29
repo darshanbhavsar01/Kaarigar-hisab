@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% from "partials/ui.html" import icon %}
+{% block content %}
+<section class="pt-12">
+  <a href="/onboarding" class="inline-flex min-h-12 items-center text-label font-medium text-text-muted">{{ icon("chevron-left", "size-5") }}{{ t.back }}</a>
+  <form method="post" action="/onboarding" class="mt-4">
+    <input type="hidden" name="lang" value="{{ lang }}">
+    <label for="name" class="block text-h1 font-semibold">{{ t.name_title }}</label>
+    <input id="name" name="name" required maxlength="60" autocomplete="name" autofocus
+           placeholder="{{ t.name_placeholder }}"
+           class="mt-6 block min-h-14 w-full rounded-btn border border-border bg-surface px-4 text-h2 focus:border-brand focus:outline-none">
+    <button type="submit" class="mt-6 min-h-14 w-full rounded-btn bg-brand text-h2 font-semibold text-white">
+      {{ t.start }}
+    </button>
+    <p class="mt-4 text-center text-label text-text-muted">{{ t.privacy_note }}</p>
+  </form>
+</section>
+{% endblock %}

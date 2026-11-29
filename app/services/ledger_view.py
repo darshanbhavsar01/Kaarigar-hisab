@@ -1,0 +1,232 @@
+"""Loads a worker's rows, runs them through app/ledger, and builds view models.
+
+This is the only place DB rows become ledger inputs, so routes and templates never
+do arithmetic and never see SQLModel objects.
+"""
+
+from collections import defaultdict
+from dataclasses import dataclass, field
+from decimal import Decimal
+
+from sqlmodel import Session, col, select
+
+from app.i18n import Strings
+from app.i18n.numbers import format_inr, format_percent
+from app.ledger import alerts as al
+from app.ledger import engine as le
+from app.models import Batch, Contractor, Payment, Rejection, ReturnEntry
+from app.schemas import (
+    ActivityRow,
+    AlertView,
+    BatchRow,
+    ContractorCard,
+    ContractorDetail,
+    HomeView,
+    PaymentRow,
+    Status,
+)
+
+
+@dataclass
+class ContractorLedger:
+    """One contractor's rows plus the same data as ledger inputs."""
+
+    contractor: Contractor
+    batches: list[Batch] = field(default_factory=list)
+    returns: list[ReturnEntry] = field(default_factory=list)
+    rejections: list[Rejection] = field(default_factory=list)
+    payments: list[Payment] = field(default_factory=list)
+
+    @property
+    def id(self) -> int:
+        assert self.contractor.id is not None
+        return self.contractor.id
+
+    def batch_inputs(self) -> list[le.BatchIn]:
+        rets, rejs = defaultdict(list), defaultdict(list)
+        for r in self.returns:
+            rets[r.batch_id].append(le.ReturnIn(r.pieces_returned, r.date))
+        for r in self.rejections:
+            rejs[r.batch_id].append(le.RejectionIn(r.pieces, r.material_returned, r.date))
+        return [
+            le.BatchIn(
+                b.id or 0, self.id, b.item, b.pieces_in, b.rate_per_piece, b.date,
+                tuple(rets[b.id]), tuple(rejs[b.id]),
+            )
+            for b in self.batches
+        ]  # fmt: skip
+
+    def payment_inputs(self) -> list[le.PaymentIn]:
+        return [
+            le.PaymentIn(self.id, p.amount, p.date, p.deduction_amount, p.deduction_agreed)
+            for p in self.payments
+        ]
+
+
+def load_ledgers(session: Session, worker_id: int) -> list[ContractorLedger]:
+    contractors = session.exec(
+        select(Contractor).where(Contractor.worker_id == worker_id).order_by(col(Contractor.id))
+    ).all()
+    ledgers = {c.id: ContractorLedger(c) for c in contractors}
+    batches = session.exec(
+        select(Batch).where(col(Batch.contractor_id).in_(list(ledgers))).order_by(col(Batch.date))
+    ).all()
+    by_batch = {b.id: ledgers[b.contractor_id] for b in batches}
+    for b in batches:
+        by_batch[b.id].batches.append(b)
+    for r in session.exec(select(ReturnEntry).where(col(ReturnEntry.batch_id).in_(list(by_batch)))):
+        by_batch[r.batch_id].returns.append(r)
+    for r in session.exec(select(Rejection).where(col(Rejection.batch_id).in_(list(by_batch)))):
+        by_batch[r.batch_id].rejections.append(r)
+    for p in session.exec(select(Payment).where(col(Payment.contractor_id).in_(list(ledgers)))):
+        ledgers[p.contractor_id].payments.append(p)
+    return list(ledgers.values())
+
+
+def alert_text(alert: al.Alert, t: Strings, items: dict[int, str]) -> str:
+    match alert:
+        case al.RateCut():
+            return t["alert_rate_cut"].format(
+                item=alert.item,
+                old=format_inr(alert.previous_rate, always_paise=True),
+                new=format_inr(alert.new_rate, always_paise=True),
+            )
+        case al.UnreturnedMaterial():
+            return t["alert_unreturned"].format(pieces=alert.pieces)
+        case al.HighRejection(batch_id=None):
+            return t["alert_high_rejection_all"].format(rate=format_percent(alert.ratio))
+        case al.HighRejection():
+            item = items.get(alert.batch_id or 0, "")
+            return t["alert_high_rejection_batch"].format(
+                rate=format_percent(alert.ratio), item=item
+            )
+
+
+def _alerts(ledger: ContractorLedger, t: Strings) -> list[AlertView]:
+    items = {b.id or 0: b.item for b in ledger.batches}
+    name = ledger.contractor.name
+    return [
+        AlertView(a.severity.value, alert_text(a, t, items), ledger.id, name, a.batch_id)
+        for a in al.contractor_alerts(ledger.id, ledger.batch_inputs())
+    ]
+
+
+def _status(summary: le.ContractorSummary, alerts: list[AlertView]) -> Status:
+    if any(a.severity == al.Severity.DANGER for a in alerts):
+        return Status.AT_RISK
+    return Status.DUE if summary.due > 0 else Status.SETTLED
+
+
+def contractor_card(ledger: ContractorLedger, t: Strings) -> ContractorCard:
+    summary = le.summarize(ledger.batch_inputs(), ledger.payment_inputs())
+    items = list(dict.fromkeys(b.item for b in ledger.batches))
+    return ContractorCard(
+        id=ledger.id,
+        name=ledger.contractor.name,
+        items=items,
+        pending=summary.pending,
+        rejection_rate=summary.rejection_rate,
+        due=summary.due,
+        status=_status(summary, _alerts(ledger, t)),
+    )
+
+
+def contractor_cards(
+    session: Session, worker_id: int, t: Strings, query: str = ""
+) -> list[ContractorCard]:
+    wanted = query.strip().casefold()
+    cards = [
+        contractor_card(ledger, t)
+        for ledger in load_ledgers(session, worker_id)
+        if wanted in ledger.contractor.name.casefold()
+    ]
+    return sorted(cards, key=lambda c: (-c.due, c.name))
+
+
+def _bar(b: le.BatchIn) -> tuple[int, int, int]:
+    ret = round(100 * le.returned(b) / b.pieces_in)
+    rej = round(100 * le.rejected(b) / b.pieces_in)
+    return ret, rej, 100 - ret - rej
+
+
+def _batch_rows(ledger: ContractorLedger) -> list[BatchRow]:
+    flagged: dict[int, str] = {}
+    for a in al.contractor_alerts(ledger.id, ledger.batch_inputs()):
+        if a.batch_id is not None and a.batch_id not in flagged:
+            flagged[a.batch_id] = a.severity.value
+    return [
+        BatchRow(
+            id=b.id, date=b.on, item=b.item, pieces_in=b.pieces_in, returned=le.returned(b),
+            rejected=le.rejected(b), pending=le.pending(b), rate=b.rate, earned=le.earned(b),
+            bar=_bar(b), alert_severity=flagged.get(b.id),
+        )
+        for b in sorted(ledger.batch_inputs(), key=lambda b: (b.on, b.id), reverse=True)
+    ]  # fmt: skip
+
+
+def contractor_detail(
+    session: Session, worker_id: int, contractor_id: int, t: Strings
+) -> ContractorDetail | None:
+    ledger = next((x for x in load_ledgers(session, worker_id) if x.id == contractor_id), None)
+    if ledger is None:
+        return None
+    payments = [
+        PaymentRow(p.date, p.amount, p.deduction_amount, p.deduction_reason, p.deduction_agreed)
+        for p in sorted(ledger.payments, key=lambda p: (p.date, p.id or 0), reverse=True)
+    ]
+    return ContractorDetail(
+        card=contractor_card(ledger, t),
+        summary=le.summarize(ledger.batch_inputs(), ledger.payment_inputs()),
+        alerts=_alerts(ledger, t),
+        batches=_batch_rows(ledger),
+        payments=payments,
+    )
+
+
+def _activity(ledger: ContractorLedger, t: Strings) -> list[tuple[tuple, ActivityRow]]:
+    """(sort key, row) pairs; on the same day, receive < return < reject < payment."""
+    name, cid = ledger.contractor.name, ledger.id
+    items = {b.id: b.item for b in ledger.batches}
+    rows: list[tuple[tuple, ActivityRow]] = []
+    for b in ledger.batches:
+        text = t["event_received"].format(contractor=name, pieces=b.pieces_in, item=b.item)
+        rows.append(((b.date, 0, b.id), ActivityRow(b.date, "received", text, cid)))
+    for r in ledger.returns:
+        text = t["event_returned"].format(contractor=name, pieces=r.pieces_returned)
+        rows.append(((r.date, 1, r.id), ActivityRow(r.date, "returned", text, cid)))
+    for r in ledger.rejections:
+        text = t["event_rejected"].format(contractor=name, pieces=r.pieces, item=items[r.batch_id])
+        sev = None if r.material_returned else al.Severity.DANGER.value
+        rows.append(((r.date, 2, r.id), ActivityRow(r.date, "rejected", text, cid, sev)))
+    for p in ledger.payments:
+        text = t["event_payment"].format(contractor=name, amount=format_inr(p.amount))
+        rows.append(((p.date, 3, p.id), ActivityRow(p.date, "payment", text, cid)))
+    return rows
+
+
+def _one_per_batch(alerts: list[AlertView]) -> list[AlertView]:
+    """Home has room for two alerts: red first, and only one per batch so a rate cut
+    on another batch is not crowded out by two flags about the same rejection."""
+    seen: set[tuple[int, int | None]] = set()
+    kept = []
+    for a in sorted(alerts, key=lambda a: a.severity != al.Severity.DANGER.value):
+        key = (a.contractor_id, a.batch_id)
+        if a.batch_id is None or key not in seen:
+            seen.add(key)
+            kept.append(a)
+    return kept
+
+
+def home_view(session: Session, worker_id: int, worker_name: str, t: Strings) -> HomeView:
+    ledgers = load_ledgers(session, worker_id)
+    cards = [contractor_card(x, t) for x in ledgers]
+    alerts = _one_per_batch([a for x in ledgers for a in _alerts(x, t)])
+    activity = [pair for x in ledgers for pair in _activity(x, t)]
+    activity.sort(key=lambda pair: pair[0], reverse=True)
+    return HomeView(
+        worker_name=worker_name,
+        total_due=sum((c.due for c in cards if c.due > 0), Decimal("0")),
+        contractors_with_due=sum(1 for c in cards if c.due > 0),
+        alerts=alerts[:2],
+        recent=[row for _, row in activity[:5]],
+    )

@@ -1,0 +1,45 @@
+"""Test setup: an in-memory database and a client with the app's startup run."""
+
+import os
+
+# Must be set before app modules read settings (they are cached on first use).
+os.environ["DATABASE_URL"] = "sqlite://"
+os.environ["SEED_DEMO_DATA"] = "true"
+os.environ["SECRET_KEY"] = "test-secret"
+
+from collections.abc import Iterator
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlmodel import Session, SQLModel
+
+from app.db import get_engine
+from app.main import app
+
+
+@pytest.fixture
+def engine():
+    engine = get_engine()
+    SQLModel.metadata.drop_all(engine)
+    SQLModel.metadata.create_all(engine)
+    return engine
+
+
+@pytest.fixture
+def session(engine) -> Iterator[Session]:
+    with Session(engine) as s:
+        yield s
+
+
+@pytest.fixture
+def client(engine) -> Iterator[TestClient]:
+    # The context manager runs the lifespan, which seeds the demo worker.
+    with TestClient(app) as c:
+        yield c
+
+
+@pytest.fixture
+def demo_client(client: TestClient) -> TestClient:
+    response = client.post("/onboarding/demo", follow_redirects=False)
+    assert response.status_code == 303
+    return client
