@@ -118,3 +118,25 @@ def test_build_skips_missing_keys() -> None:
         _env_file=None, gemini_api_key_primary="", gemini_api_key_secondary="", groq_api_key="g"
     )
     assert [p.label for p in build_providers(s)] == ["groq:openai/gpt-oss-120b"]
+
+
+def test_quota_retry_delay_extends_cooldown_up_to_an_hour() -> None:
+    clock = FakeClock()
+    a, b = Fake("a", QuotaError("429", retry_after_s=78540)), Fake("b", '{"pieces": 5}')
+    c = chain([a, b], clock)
+    c.generate("s", "u", Out)
+    clock.now = 3599
+    c.generate("s", "u", Out)
+    assert a.calls == 1
+    clock.now = 3601
+    c.generate("s", "u", Out)
+    assert a.calls == 2
+
+
+def test_classify_reads_gemini_retry_delay() -> None:
+    from app.ai.providers import _classify
+
+    err = _classify(429, "{'@type': 'RetryInfo', 'retryDelay': '78540s'}")
+    assert isinstance(err, QuotaError) and err.retry_after_s == 78540
+    assert _classify(429, "slow down").retry_after_s is None
+    assert not isinstance(_classify(500, "boom"), QuotaError)

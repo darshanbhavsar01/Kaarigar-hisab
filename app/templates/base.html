@@ -15,6 +15,9 @@
     {% block content %}{% endblock %}
   </main>
   {% block composer %}{% endblock %}
+  {% if request.query_params.get("saved") %}{% include "partials/toast.html" %}{% endif %}
   {% if nav %}{% include "partials/nav.html" %}{% endif %}
+  {# Confirm sheet lands here (out-of-band), above the nav and the composer. #}
+  <div id="sheet-root"></div>
 </body>
 </html>

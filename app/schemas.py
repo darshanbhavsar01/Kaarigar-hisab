@@ -1,11 +1,47 @@
-"""View models: exactly what templates render. Built by app/services, never by routes."""
+"""AI extraction contract, compose-flow state, and view models for templates.
+
+View models are built by app/services, never by routes.
+"""
 
 import datetime as dt
 from dataclasses import dataclass, field
 from decimal import Decimal
 from enum import StrEnum
+from typing import Literal
+
+from pydantic import BaseModel, Field
 
 from app.ledger.engine import ContractorSummary
+
+EventType = Literal["material_received", "work_returned", "rejected", "payment", "query", "unknown"]
+QueryType = Literal["due", "earnings_month", "top_rejection"]
+
+
+class ParsedEvent(BaseModel):
+    """What the LLM extracts from one sentence. Only what was said; never computed.
+
+    Numbers are floats here because that is what the LLM JSON schema supports; they are
+    converted to Decimal (via str, so 2.5 stays exactly 2.50) before any ledger use.
+    """
+
+    event_type: EventType
+    contractor_name: str | None = None
+    item: str | None = None
+    pieces: int | None = Field(None, description="pieces received, returned or rejected")
+    rejected_pieces: int | None = Field(
+        None, description="only for work_returned: pieces rejected in the same sentence"
+    )
+    rate_per_piece: float | None = None
+    amount: float | None = Field(None, description="payment amount actually handed over")
+    deduction_amount: float | None = None
+    deduction_reason: str | None = None
+    material_returned: bool | None = Field(
+        None, description="for rejections: did the contractor give the rejected material back"
+    )
+    query_type: QueryType | None = None
+    missing_fields: list[str] = Field(default_factory=list)
+    language_detected: str | None = None
+    confidence: float = 0.0
 
 
 class Status(StrEnum):
@@ -84,3 +120,26 @@ class HomeView:
     contractors_with_due: int
     alerts: list[AlertView] = field(default_factory=list)
     recent: list[ActivityRow] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class ConfirmRow:
+    value: str  # the giant number, already formatted
+    label: str
+    note: str | None = None
+    badge: str | None = None  # e.g. "suggested" for a pre-filled rate
+    tone: str | None = None  # success | warning | danger
+
+
+@dataclass(frozen=True)
+class ConfirmView:
+    token: str
+    title: str
+    icon: str
+    rows: list[ConfirmRow]
+    contractor: str
+    contractor_new: bool
+    batch_line: str | None
+    alerts: list[AlertView]
+    deduction_question: bool
+    edit_text: str

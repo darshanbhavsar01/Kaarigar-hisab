@@ -1,0 +1,19 @@
+{
+  "text": "Is mahine kitna kamaya?",
+  "output": {
+    "event_type": "query",
+    "contractor_name": null,
+    "item": null,
+    "pieces": null,
+    "rejected_pieces": null,
+    "rate_per_piece": null,
+    "amount": null,
+    "deduction_amount": null,
+    "deduction_reason": null,
+    "material_returned": null,
+    "query_type": "earnings_month",
+    "missing_fields": [],
+    "language_detected": "hinglish",
+    "confidence": 1.0
+  }
+}

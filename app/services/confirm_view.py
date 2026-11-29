@@ -1,0 +1,107 @@
+"""Builds the confirm sheet: big numbers, matched batch, and any alert it would trigger."""
+
+import dataclasses
+import datetime as dt
+
+from app.i18n import Strings, format_date
+from app.i18n.numbers import format_inr
+from app.ledger import alerts as al
+from app.ledger import engine as le
+from app.schemas import AlertView, ConfirmRow, ConfirmView
+from app.services.compose import PendingEvent
+from app.services.ledger_view import ContractorLedger, alert_text
+
+TITLES = {
+    "material_received": ("title_received", "package"),
+    "work_returned": ("title_returned", "package-check"),
+    "rejected": ("title_rejected", "package-x"),
+    "payment": ("title_payment", "banknote"),
+}
+
+
+def build_confirm(
+    pending: PendingEvent, ledgers: list[ContractorLedger], t: Strings, lang: str,
+    token: str, text: str,
+) -> ConfirmView:  # fmt: skip
+    ledger = next((x for x in ledgers if x.id == pending.contractor_id), None)
+    title_key, icon = TITLES[pending.kind]
+    return ConfirmView(
+        token=token,
+        title=t[title_key],
+        icon=icon,
+        rows=_rows(pending, t),
+        contractor=ledger.contractor.name if ledger else (pending.new_contractor or ""),
+        contractor_new=ledger is None,
+        batch_line=_batch_line(pending, ledger, t, lang),
+        alerts=_alerts(pending, ledger, t),
+        deduction_question=pending.deduction > 0,
+        edit_text=text,
+    )
+
+
+def _rows(p: PendingEvent, t: Strings) -> list[ConfirmRow]:
+    if p.kind == "material_received":
+        rate = format_inr(p.rate or le.ZERO, always_paise=True)
+        return [
+            ConfirmRow(str(p.pieces), t["unit_pieces"], note=p.item),
+            ConfirmRow(rate, t["per_piece"], badge=t["suggested"] if p.rate_suggested else None),
+        ]
+    if p.kind == "payment":
+        rows = [ConfirmRow(format_inr(p.amount or le.ZERO), t["label_paid"])]
+        if p.deduction:
+            rows.append(ConfirmRow(format_inr(p.deduction), t["label_deducted"],
+                                   note=p.deduction_reason, tone="warning"))  # fmt: skip
+        return rows
+    rows = []
+    if p.pieces:
+        rows.append(ConfirmRow(str(p.pieces), t["label_returned"], tone="success"))
+    if p.rejected_pieces:
+        material = t["material_back"] if p.material_returned else t["material_kept"]
+        rows.append(ConfirmRow(str(p.rejected_pieces), t["label_rejected"], note=material,
+                               tone="success" if p.material_returned else "danger"))  # fmt: skip
+    return rows
+
+
+def _batch_line(
+    p: PendingEvent, ledger: ContractorLedger | None, t: Strings, lang: str
+) -> str | None:
+    batch = _batch(p, ledger)
+    if batch is None:
+        return None
+    return t["batch_line"].format(
+        item=batch.item, date=format_date(batch.on, lang), pending=le.pending(batch)
+    )
+
+
+def _batch(p: PendingEvent, ledger: ContractorLedger | None) -> le.BatchIn | None:
+    if ledger is None or p.batch_id is None:
+        return None
+    return next((b for b in ledger.batch_inputs() if b.id == p.batch_id), None)
+
+
+def _alerts(p: PendingEvent, ledger: ContractorLedger | None, t: Strings) -> list[AlertView]:
+    if ledger is None:
+        return []
+    found: list[al.Alert] = []
+    if p.kind == "material_received" and p.rate is not None and p.item:
+        cut = al.rate_cut_for_new(ledger.batch_inputs(), ledger.id, p.item, p.rate)
+        found += [cut] if cut else []
+    batch = _batch(p, ledger)
+    if batch is not None and p.rejected_pieces:
+        after = _batch_after(batch, p)
+        found += [a for a in al.rejection_alerts(ledger.id, [after]) if a.batch_id is not None]
+    items = {b.id or 0: b.item for b in ledger.batches}
+    return [
+        AlertView(
+            a.severity.value, alert_text(a, t, items), ledger.id, ledger.contractor.name, a.batch_id
+        )
+        for a in found
+    ]
+
+
+def _batch_after(batch: le.BatchIn, p: PendingEvent) -> le.BatchIn:
+    """The batch as it would look after this event, so the sheet can warn before saving."""
+    today = dt.date.today()
+    returns = batch.returns + ((le.ReturnIn(p.pieces, today),) if p.pieces else ())
+    rejection = le.RejectionIn(p.rejected_pieces, bool(p.material_returned), today)
+    return dataclasses.replace(batch, returns=returns, rejections=(*batch.rejections, rejection))

@@ -1,0 +1,21 @@
+{
+  "text": "Sethji pase thi agarbatti nu kaam lidhu, adhi rupiya bhaav",
+  "output": {
+    "event_type": "material_received",
+    "contractor_name": "Sethji",
+    "item": "Agarbatti",
+    "pieces": null,
+    "rejected_pieces": null,
+    "rate_per_piece": 2.5,
+    "amount": null,
+    "deduction_amount": null,
+    "deduction_reason": null,
+    "material_returned": null,
+    "query_type": null,
+    "missing_fields": [
+      "pieces"
+    ],
+    "language_detected": "gu",
+    "confidence": 0.95
+  }
+}

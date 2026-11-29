@@ -1,0 +1,19 @@
+{
+  "text": "Sethji ne 400 rupiya diye, 100 advance kaata",
+  "output": {
+    "event_type": "payment",
+    "contractor_name": "Sethji",
+    "item": null,
+    "pieces": null,
+    "rejected_pieces": null,
+    "rate_per_piece": null,
+    "amount": 400.0,
+    "deduction_amount": 100.0,
+    "deduction_reason": "advance",
+    "material_returned": null,
+    "query_type": null,
+    "missing_fields": [],
+    "language_detected": "hinglish",
+    "confidence": 0.9
+  }
+}

@@ -1,0 +1,29 @@
+"""Sentence -> ParsedEvent via the LLM failover chain. No business decisions here."""
+
+from collections.abc import Callable
+
+from app.ai.llm import AllProvidersFailed, get_chain
+from app.ai.prompts import build_system_prompt
+from app.schemas import ParsedEvent
+
+MAX_TEXT = 500
+
+# (text, contractor names, item names) -> ParsedEvent. Routes depend on this type so
+# tests can swap in a fake without any network.
+Extractor = Callable[[str, list[str], list[str]], ParsedEvent]
+
+
+class ExtractionFailed(Exception):
+    """Every provider failed; the UI asks her to say it again."""
+
+
+def extract(text: str, contractors: list[str], items: list[str]) -> ParsedEvent:
+    system = build_system_prompt(contractors, items)
+    try:
+        return get_chain().generate(system, text[:MAX_TEXT], ParsedEvent)
+    except AllProvidersFailed as exc:
+        raise ExtractionFailed from exc
+
+
+def get_extractor() -> Extractor:
+    return extract

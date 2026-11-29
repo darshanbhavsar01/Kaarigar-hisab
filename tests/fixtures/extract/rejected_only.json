@@ -1,0 +1,19 @@
+{
+  "text": "Rameshbhai ne 10 piece reject kiye, maal wapas de diya",
+  "output": {
+    "event_type": "rejected",
+    "contractor_name": "Rameshbhai",
+    "item": null,
+    "pieces": 10,
+    "rejected_pieces": null,
+    "rate_per_piece": null,
+    "amount": null,
+    "deduction_amount": null,
+    "deduction_reason": null,
+    "material_returned": true,
+    "query_type": null,
+    "missing_fields": [],
+    "language_detected": "hinglish",
+    "confidence": 1.0
+  }
+}

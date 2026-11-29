@@ -152,6 +152,14 @@ def test_fifo_filters_by_named_item_ignoring_case_and_spaces() -> None:
     assert e.match_batch_fifo([aari, zari], item="  zari  BORDER ") == zari
 
 
+def test_fifo_skips_batches_too_small_for_the_pieces() -> None:
+    small = batch(100, returns=(80,), id=1, on=date(2026, 11, 1))  # 20 pending
+    big = batch(200, id=2, on=date(2026, 11, 5))
+    assert e.match_batch_fifo([small, big], pieces=20) == small
+    assert e.match_batch_fifo([small, big], pieces=200) == big
+    assert e.match_batch_fifo([small, big], pieces=201) is None
+
+
 def test_fifo_none_when_nothing_open() -> None:
     assert e.match_batch_fifo([batch(10, returns=(10,))]) is None
     assert e.match_batch_fifo([batch()], item="Papad") is None

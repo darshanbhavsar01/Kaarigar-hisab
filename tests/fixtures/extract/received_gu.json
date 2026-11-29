@@ -1,0 +1,21 @@
+{
+  "text": "Rameshbhai pase thi 200 piece lidha, 3 rupiya bhaav",
+  "output": {
+    "event_type": "material_received",
+    "contractor_name": "Rameshbhai",
+    "item": null,
+    "pieces": 200,
+    "rejected_pieces": null,
+    "rate_per_piece": 3.0,
+    "amount": null,
+    "deduction_amount": null,
+    "deduction_reason": null,
+    "material_returned": null,
+    "query_type": null,
+    "missing_fields": [
+      "item"
+    ],
+    "language_detected": "gu",
+    "confidence": 0.9
+  }
+}

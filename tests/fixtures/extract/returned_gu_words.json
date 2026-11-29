@@ -1,0 +1,19 @@
+{
+  "text": "aaje doadh so piece pacha aapya",
+  "output": {
+    "event_type": "work_returned",
+    "contractor_name": null,
+    "item": null,
+    "pieces": 150,
+    "rejected_pieces": null,
+    "rate_per_piece": null,
+    "amount": null,
+    "deduction_amount": null,
+    "deduction_reason": null,
+    "material_returned": null,
+    "query_type": null,
+    "missing_fields": [],
+    "language_detected": "gu",
+    "confidence": 0.95
+  }
+}

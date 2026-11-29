@@ -4,6 +4,7 @@ import pytest
 from pydantic import BaseModel
 
 from app.ai.llm import build_providers
+from app.ai.providers import QuotaError
 from app.config import get_settings
 
 
@@ -14,7 +15,10 @@ class Pieces(BaseModel):
 @pytest.mark.live
 @pytest.mark.parametrize("provider", build_providers(get_settings()), ids=lambda p: p.label)
 def test_provider_extracts_pieces(provider) -> None:
-    text = provider.generate(
-        "Extract the number of pieces as JSON.", "Aaj 180 piece wapas diye", Pieces
-    )
+    try:
+        text = provider.generate(
+            "Extract the number of pieces as JSON.", "Aaj 180 piece wapas diye", Pieces
+        )
+    except QuotaError:
+        pytest.skip(f"{provider.label}: free-tier quota used up for today")
     assert Pieces.model_validate_json(text).pieces == 180

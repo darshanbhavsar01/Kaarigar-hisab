@@ -1,0 +1,19 @@
+{
+  "text": "रमेशभाई से डेढ़ सौ पीस ज़री बॉर्डर लिया, चार रुपये भाव",
+  "output": {
+    "event_type": "material_received",
+    "contractor_name": "Rameshbhai",
+    "item": "Zari border",
+    "pieces": 150,
+    "rejected_pieces": null,
+    "rate_per_piece": 4.0,
+    "amount": null,
+    "deduction_amount": null,
+    "deduction_reason": null,
+    "material_returned": null,
+    "query_type": null,
+    "missing_fields": [],
+    "language_detected": "hi",
+    "confidence": 1.0
+  }
+}

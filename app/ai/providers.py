@@ -5,6 +5,7 @@ so the failover chain in `llm.py` can decide what to do without knowing any SDK.
 """
 
 import json
+import re
 from dataclasses import dataclass
 
 import httpx
@@ -22,6 +23,11 @@ class ProviderError(Exception):
 
 class QuotaError(ProviderError):
     """Rate limit or quota exhausted; skip this provider for a cooldown period."""
+
+    def __init__(self, detail: str, retry_after_s: float | None = None) -> None:
+        super().__init__(detail)
+        # Gemini says how long to wait ("retryDelay": "78540s" for a daily limit).
+        self.retry_after_s = retry_after_s
 
 
 @dataclass
@@ -105,5 +111,6 @@ class GroqProvider:
 
 def _classify(status: int | None, detail: str) -> ProviderError:
     if status == 429:
-        return QuotaError(detail)
+        match = re.search(r"retryDelay'?\"?:\s*'?\"?(\d+)s", detail)
+        return QuotaError(detail, float(match.group(1)) if match else None)
     return ProviderError(f"HTTP {status}: {detail}")

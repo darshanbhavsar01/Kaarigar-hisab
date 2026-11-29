@@ -1,0 +1,21 @@
+{
+  "text": "Rameshbhai se 100 piece aari embroidery liye",
+  "output": {
+    "event_type": "material_received",
+    "contractor_name": "Rameshbhai",
+    "item": "aari embroidery",
+    "pieces": 100,
+    "rejected_pieces": null,
+    "rate_per_piece": null,
+    "amount": null,
+    "deduction_amount": null,
+    "deduction_reason": null,
+    "material_returned": null,
+    "query_type": null,
+    "missing_fields": [
+      "rate_per_piece"
+    ],
+    "language_detected": "hinglish",
+    "confidence": 0.95
+  }
+}

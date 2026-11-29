@@ -1,0 +1,10 @@
+{% from "partials/ui.html" import icon %}
+{% set soft = {"warning": "bg-warning-soft", "danger": "bg-danger-soft"}.get(severity, "bg-surface") %}
+<div x-data="{ open: true }" x-show="open" role="status"
+     class="mb-2 flex items-start gap-3 rounded-card border border-border {{ soft }} p-4">
+  <span class="{{ 'text-warning' if severity == 'warning' else 'text-text-muted' }}">{{ icon("circle-alert") }}</span>
+  <p class="flex-1 text-body">{{ text }}</p>
+  <button type="button" @click="open = false" class="-mr-2 -mt-2 min-h-12 min-w-12 text-caption text-text-muted">{{ t.close }}</button>
+</div>
+{# Close any open confirm sheet so the notice is visible. #}
+<div id="sheet-root" hx-swap-oob="true"></div>

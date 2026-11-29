@@ -1,0 +1,19 @@
+{
+  "text": "રમેશભાઈ પાસેથી બસો પીસ આરી ભરતનું કામ લીધું, અઢી રૂપિયા ભાવ",
+  "output": {
+    "event_type": "material_received",
+    "contractor_name": "Rameshbhai",
+    "item": "Aari embroidery",
+    "pieces": 200,
+    "rejected_pieces": null,
+    "rate_per_piece": 2.5,
+    "amount": null,
+    "deduction_amount": null,
+    "deduction_reason": null,
+    "material_returned": null,
+    "query_type": null,
+    "missing_fields": [],
+    "language_detected": "gu",
+    "confidence": 1.0
+  }
+}

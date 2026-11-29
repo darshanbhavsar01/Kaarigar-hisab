@@ -10,7 +10,7 @@ from sqlmodel import Session
 
 from app.config import get_settings
 from app.db import get_engine, init_db
-from app.routers import onboarding, pages
+from app.routers import compose, onboarding, pages
 from app.seed import seed_demo
 from app.web import APP_DIR, NeedsOnboarding
 
@@ -46,6 +46,7 @@ def create_app() -> FastAPI:
         return {"status": "ok"}
 
     app.include_router(onboarding.router)
+    app.include_router(compose.router)
     app.include_router(pages.router)
     return app
 

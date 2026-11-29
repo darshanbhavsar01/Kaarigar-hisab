@@ -16,7 +16,7 @@ still have a working demo.
 | 0.5 | LLM failover chain (2 Gemini keys x 3 models, then Groq) | Done |
 | 1 | Ledger engine + alerts, 100% tested | Done |
 | 2 | Data model, demo seed, read-only screens | Done |
-| 3 | Voice compose: extract, ask-back, confirm, save | Todo |
+| 3 | Voice compose: extract, ask-back, confirm, save | Done |
 | 4 | Suno (TTS) and WhatsApp statement | Todo |
 | 5 | P0.5 polish: earnings, fair-wage meter, alert banners, quality bar | Todo |
 | 6 | P1 stretch: language toggle, PIN, dictionary CSV | Todo |
@@ -112,6 +112,19 @@ As built:
   -> Home refresh via `hx-swap-oob` + toast. Every call writes a `VoiceLog` row.
 - `tests/test_extract_contract.py` against saved JSON fixtures; one `@pytest.mark.live`.
 
+As built:
+- Flow: `POST /compose` -> ask-back bubble | confirm sheet | notice; chips post to
+  `/compose/answer`; "Haan, sahi hai" posts to `/compose/confirm`, which reloads the same
+  page with `?saved=1` (toast + fresh numbers). Simpler and safer than patching several
+  page sections out-of-band. The sheet itself is swapped out-of-band into `#sheet-root`
+  so it sits above the nav.
+- "Badlo" closes the sheet and puts her sentence back in the composer.
+- Fake extractor in tests (`app.dependency_overrides[get_extractor]`); recorded real LLM
+  outputs in `tests/fixtures/extract/`; `tests/test_compose_live.py` rehearses demo steps
+  2 and 3 through the real chain (`pytest -m live -k demo`).
+- Also verified in a real browser (Edge via Playwright, local only): ask-back chip,
+  sheet, Badlo refill, confirm, toast, messy return with red flag, totals update.
+
 ## Phase 4: Suno (listen) and WhatsApp statement
 
 - `app/ai/tts.py`: Cloud TTS `gu-IN` / `hi-IN`, MP3 cached by text hash (memory + `/tmp`),
@@ -166,8 +179,22 @@ statement, offline draft queue, Litestream backup of SQLite to GCS.
    what makes demo batch 1 red: contractor-wide it is only 4.7%.
 6. **Over-payment.** If paid + agreed deductions exceed earnings, `due` goes negative
    (an advance she owes back); the UI shows it as "advance", never hides it.
-7. **Confirm token.** Signed with `SECRET_KEY` via itsdangerous, expires after 10 minutes,
+7. **Confirm token.** Signed with `SECRET_KEY` via itsdangerous, expires after 15 minutes,
    so nothing is stored server-side until she confirms.
+8. **FIFO with room.** A return/rejection attaches to the oldest open batch (of the named
+   item, if any) *that has enough pending pieces*. So "180 wapas diye" after taking a new
+   200-piece batch goes to that batch, not to an older one with 20 left. Shown on the sheet.
+9. **No contractor named on a return.** If exactly one contractor has open work, use it
+   (shown on the sheet); otherwise ask with chips. Receipts and payments always ask.
+10. **Item is required for a new batch.** If not said, ask "Kaunsa kaam?" with her items.
+    Spoken items snap to her existing spelling (fuzzy >= 85) so rates can be suggested.
+11. **Event date is today.** "Kal" (yesterday) is not handled yet.
+12. **Questions** ("kitne baaki?") get a "coming soon" notice until Phase 4.
+
+Open question for Phase 5 (demo script): the seed already contains batch 1, so doing
+demo steps 2-3 live adds a 4th batch and the spoken total becomes ₹1,180, not ₹640.
+Options: say ₹1,180 on stage, or add a "Reset demo" button and a stage seed. Decide
+before rehearsal.
 
 ## Working together
 

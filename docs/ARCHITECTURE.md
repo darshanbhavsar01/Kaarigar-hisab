@@ -29,6 +29,9 @@ app/
     tts.py                # Cloud TTS with cache
   services/
     ledger_view.py        # DB rows -> ledger inputs -> view models (no maths in routes)
+    compose.py            # ParsedEvent -> Ask | Ready(PendingEvent) | Notice
+    confirm_view.py       # PendingEvent -> confirm sheet rows + alerts it would trigger
+    tokens.py             # signed, expiring draft / pending tokens (itsdangerous)
     events.py             # apply confirmed ParsedEvent to DB (batch matching FIFO)
     statements.py         # WhatsApp text builder (polite templates)
   i18n/{en,hi,gu,hinglish}.py  # all UI strings + month names; numbers.py formats ₹ and %
@@ -69,10 +72,18 @@ through float. Batch `status` is not stored: open/closed is computed from pendin
 `ParsedEvent` (Pydantic, every field optional except `event_type`):
 ```
 event_type: Literal["material_received","work_returned","rejected","payment","query","unknown"]
-contractor_name, item, pieces, rate_per_piece, amount, deduction_amount,
-deduction_reason, material_returned, query_type, missing_fields: list[str],
-language_detected, confidence: float
+contractor_name, item, pieces, rejected_pieces, rate_per_piece, amount,
+deduction_amount, deduction_reason, material_returned, query_type,
+missing_fields: list[str], language_detected, confidence: float
 ```
+`rejected_pieces` lets one sentence carry a return and a rejection ("180 wapas diye, 20
+reject"). Numbers are floats in the LLM schema and become `Decimal` via `str()` before
+any ledger use. Names and items always come back in Latin script so fuzzy matching works
+for Devanagari and Gujarati input. Recorded real outputs live in `tests/fixtures/extract/`.
+
+Free tier reality: Gemini allows about 20 requests/day per model per key, so the chain
+(2 keys x 3 models + Groq) matters. A 429 cools that model down for Gemini's own
+`retryDelay` (capped at 1 hour).
 Rules for the prompt:
 - Extract only what was said. Never compute totals. Never invent numbers.
 - Resolve self-corrections to the last stated value ("200 nahi 180" -> 180).
@@ -95,13 +106,18 @@ to the next entry without cooldown. Each call has its own timeout (8 s; Gemini e
 always validated by the same Pydantic schema, whichever provider answered.
 
 ## Request flow (HTMX)
-1. `POST /compose` (textarea text) -> extract -> validate -> if missing fields return
-   `partials/ask_back.html`; else return `partials/confirm_sheet.html` with a signed token
-   holding the ParsedEvent.
-2. `POST /compose/confirm` (token) -> `services.events.apply` -> return updated home
-   summary via `hx-swap-oob` + toast.
-3. `GET /tts?key=...` -> cached MP3.
-4. `GET /contractors/{id}` -> detail; `GET /share/{contractor_id}` -> statement preview +
+1. `POST /compose` (text, optional `draft`) -> `ai.extract` -> `VoiceLog` row ->
+   `services.compose.resolve` (Python: fuzzy contractor, FIFO batch, suggested rate) ->
+   one of: `partials/compose_ask.html` (one question + chips, carries a signed draft),
+   `partials/confirm_sheet.html` (swapped out-of-band into `#sheet-root`, carries a
+   signed `PendingEvent`), or `partials/compose_notice.html`.
+   A typed answer to a question is re-extracted together with the original sentence.
+2. `POST /compose/answer` (draft, field, value) -> a tapped chip fills exactly that field.
+3. `POST /compose/confirm` (token, deduction_agreed) -> `services.events.apply`
+   (re-checks every guard; a double tap cannot save twice) -> `HX-Redirect` to the same
+   page with `?saved=1`, which shows the toast and fresh numbers.
+4. `GET /tts?key=...` -> cached MP3.
+5. `GET /contractors/{id}` -> detail; `GET /share/{contractor_id}` -> statement preview +
    `wa.me` link.
 
 ## Testing

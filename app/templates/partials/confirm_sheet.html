@@ -1,0 +1,58 @@
+{% from "partials/ui.html" import icon, alert_banner %}
+{# Confirm sheet: nothing is saved until "Haan, sahi hai". "Badlo" closes the sheet and
+   puts her sentence back in the composer so she can correct it. #}
+{% set tones = {"success": "text-success", "warning": "text-warning", "danger": "text-danger"} %}
+<div id="sheet-root" hx-swap-oob="true">
+<div x-data="{ open: true }" x-show="open"
+     class="fixed inset-0 z-30 flex items-end justify-center bg-text/40"
+     role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+  <form hx-post="/compose/confirm" hx-target="#compose-result" hx-disabled-elt="find button"
+        class="max-h-[90vh] w-full max-w-[480px] overflow-y-auto rounded-t-[20px] bg-surface p-5 pb-6 shadow-[0_-8px_32px_rgba(28,27,26,0.16)]">
+    <input type="hidden" name="token" value="{{ c.token }}">
+    <div class="flex items-center gap-2 text-brand">
+      {{ icon(c.icon) }}
+      <h2 id="confirm-title" class="text-h2 font-semibold">{{ c.title }}</h2>
+    </div>
+
+    <p class="mt-4 flex flex-wrap items-center gap-2 text-h1 font-semibold">
+      {{ c.contractor }}
+      {% if c.contractor_new %}<span class="rounded-full bg-brand-soft px-3 py-0.5 text-caption font-medium text-brand">{{ t.new_contractor }}</span>{% endif %}
+    </p>
+    {% if c.batch_line %}<p class="text-label text-text-muted">{{ c.batch_line }}</p>{% endif %}
+
+    <ul class="mt-4 space-y-3">
+      {% for row in c.rows %}
+      <li class="rounded-card bg-bg px-4 py-3">
+        <p class="flex flex-wrap items-baseline gap-x-3">
+          <span class="num text-display {{ tones.get(row.tone, '') }}">{{ row.value }}</span>
+          <span class="text-h2 text-text-muted">{{ row.label }}</span>
+          {% if row.badge %}<span class="rounded-full bg-warning-soft px-3 py-0.5 text-caption font-medium text-warning">{{ row.badge }}</span>{% endif %}
+        </p>
+        {% if row.note %}<p class="text-label text-text-muted">{{ row.note }}</p>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+
+    {% if c.alerts %}
+    <ul class="mt-4 space-y-3">{% for alert in c.alerts %}<li>{{ alert_banner(alert) }}</li>{% endfor %}</ul>
+    {% endif %}
+
+    {% if c.deduction_question %}
+    <label class="mt-4 flex min-h-12 items-center gap-3 rounded-card border border-border px-4">
+      <input type="checkbox" name="deduction_agreed" value="yes" checked class="size-6 accent-[var(--color-brand)]">
+      <span class="text-body">{{ t.deduction_question }}</span>
+    </label>
+    {% endif %}
+
+    <button type="submit" class="mt-5 inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-btn bg-brand text-h2 font-semibold text-white disabled:opacity-70">
+      {{ icon("check") }}{{ t.confirm_yes }}
+    </button>
+    {# Close the sheet and refill the composer with her sentence for editing. #}
+    <button type="button" data-text="{{ c.edit_text }}"
+            @click="open = false; const box = document.getElementById('composer-text'); box.value = $el.dataset.text; box.focus()"
+            class="mt-3 min-h-12 w-full rounded-btn text-label font-medium text-text-muted">
+      {{ t.confirm_edit }}
+    </button>
+  </form>
+</div>
+</div>

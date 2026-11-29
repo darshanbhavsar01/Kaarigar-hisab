@@ -166,11 +166,19 @@ def _chronological(batches: Iterable[BatchIn]) -> list[BatchIn]:
     return sorted(batches, key=lambda b: (b.on, b.id))
 
 
-def match_batch_fifo(batches: Iterable[BatchIn], item: str | None = None) -> BatchIn | None:
-    """Oldest open batch (optionally of the named item) that a return/rejection attaches to."""
+def match_batch_fifo(
+    batches: Iterable[BatchIn], item: str | None = None, pieces: int = 1
+) -> BatchIn | None:
+    """Oldest open batch (optionally of the named item) with room for `pieces`.
+
+    Returns and rejections attach here. Skipping a batch that is too small means
+    "180 wapas diye" goes to the new 200-piece batch, not an old one with 20 left.
+    """
     wanted = normalize_item(item) if item else None
     for batch in _chronological(batches):
-        if is_open(batch) and (wanted is None or normalize_item(batch.item) == wanted):
+        if pending(batch) >= max(pieces, 1) and (
+            wanted is None or normalize_item(batch.item) == wanted
+        ):
             return batch
     return None
 

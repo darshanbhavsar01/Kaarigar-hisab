@@ -1,0 +1,19 @@
+{
+  "text": "200... nahi 180 wapas diye, 20 reject, maal wapas nahi diya",
+  "output": {
+    "event_type": "work_returned",
+    "contractor_name": null,
+    "item": null,
+    "pieces": 180,
+    "rejected_pieces": 20,
+    "rate_per_piece": null,
+    "amount": null,
+    "deduction_amount": null,
+    "deduction_reason": null,
+    "material_returned": false,
+    "query_type": null,
+    "missing_fields": [],
+    "language_detected": "hinglish",
+    "confidence": 0.9
+  }
+}

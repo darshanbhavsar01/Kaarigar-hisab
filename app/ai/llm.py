@@ -19,6 +19,8 @@ from app.config import Settings, get_settings
 
 log = logging.getLogger(__name__)
 T = TypeVar("T", bound=BaseModel)
+# A daily quota says "retry in 21h"; check again hourly in case it resets sooner.
+MAX_COOLDOWN_S = 3600.0
 
 
 class Provider(Protocol):
@@ -55,8 +57,9 @@ class LLMChain:
                 continue
             try:
                 return schema.model_validate_json(provider.generate(system, user, schema))
-            except QuotaError:
-                self._blocked_until[provider.label] = self.clock() + self.cooldown_s
+            except QuotaError as exc:
+                wait = min(max(exc.retry_after_s or 0, self.cooldown_s), MAX_COOLDOWN_S)
+                self._blocked_until[provider.label] = self.clock() + wait
                 log.warning("quota exhausted on %s, failing over", provider.label)
             except (ProviderError, ValidationError) as exc:
                 log.warning("%s failed (%s), failing over", provider.label, type(exc).__name__)
