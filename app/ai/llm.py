@@ -1,0 +1,87 @@
+"""Failover chain over LLM providers.
+
+Order: primary Gemini key across each Flash model, then the secondary key across the
+same models, then Groq. A provider that returns 429 (quota) is skipped for a cooldown
+so later requests don't waste time on it. Output is always validated by Pydantic;
+invalid JSON counts as a failure and moves on to the next provider.
+"""
+
+import logging
+import time
+from collections.abc import Callable
+from functools import lru_cache
+from typing import Protocol, TypeVar
+
+from pydantic import BaseModel, ValidationError
+
+from app.ai.providers import GeminiProvider, GroqProvider, ProviderError, QuotaError
+from app.config import Settings, get_settings
+
+log = logging.getLogger(__name__)
+T = TypeVar("T", bound=BaseModel)
+
+
+class Provider(Protocol):
+    @property
+    def label(self) -> str: ...
+
+    def generate(self, system: str, user: str, schema: type[BaseModel]) -> str: ...
+
+
+class AllProvidersFailed(Exception):
+    """Every provider failed or was cooling down; the UI shows "Dobara boliye"."""
+
+
+class LLMChain:
+    def __init__(
+        self,
+        providers: list[Provider],
+        cooldown_s: float,
+        total_budget_s: float,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        self.providers = providers
+        self.cooldown_s = cooldown_s
+        self.total_budget_s = total_budget_s
+        self.clock = clock
+        self._blocked_until: dict[str, float] = {}
+
+    def generate(self, system: str, user: str, schema: type[T]) -> T:
+        deadline = self.clock() + self.total_budget_s
+        for provider in self.providers:
+            if self.clock() >= deadline:
+                break
+            if self._blocked_until.get(provider.label, 0) > self.clock():
+                continue
+            try:
+                return schema.model_validate_json(provider.generate(system, user, schema))
+            except QuotaError:
+                self._blocked_until[provider.label] = self.clock() + self.cooldown_s
+                log.warning("quota exhausted on %s, failing over", provider.label)
+            except (ProviderError, ValidationError) as exc:
+                log.warning("%s failed (%s), failing over", provider.label, type(exc).__name__)
+        raise AllProvidersFailed
+
+
+def build_providers(settings: Settings) -> list[Provider]:
+    providers: list[Provider] = []
+    keys = [
+        ("primary", settings.gemini_api_key_primary),
+        ("secondary", settings.gemini_api_key_secondary),
+    ]
+    for key_label, key in keys:
+        if not key:
+            continue
+        for model in settings.gemini_model_list:
+            providers.append(GeminiProvider(key, model, settings.llm_timeout_s, key_label))
+    if settings.groq_api_key:
+        providers.append(
+            GroqProvider(settings.groq_api_key, settings.groq_model, settings.llm_timeout_s)
+        )
+    return providers
+
+
+@lru_cache
+def get_chain() -> LLMChain:
+    settings = get_settings()
+    return LLMChain(build_providers(settings), settings.llm_cooldown_s, settings.llm_total_budget_s)

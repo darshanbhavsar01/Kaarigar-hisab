@@ -8,7 +8,7 @@ Target: near-zero monthly cost at demo scale, while staying reliable during judg
 | App hosting | **Cloud Run** (one service, request-based billing) | min-instances 0 normally; set 1 only during live judging windows, then back to 0 |
 | Container images | **Artifact Registry** (asia-south1) | Cleanup policy: keep last 3 images |
 | Build | Cloud Build from source (`gcloud run deploy --source .`) | Free daily build minutes cover this |
-| LLM | **Gemini API key** (Google AI Studio) on a Flash model | Free tier for development; temperature 0; short prompts |
+| LLM | **Two Gemini API keys** (Google AI Studio) on Flash models, **Groq** as last fallback | Free tiers; failover on quota (see ARCHITECTURE.md); temperature 0; short prompts |
 | TTS | **Cloud Text-to-Speech** (gu-IN, hi-IN) | Cache MP3 by text hash in memory + `/tmp`; seed phrases pre-generated; check free-tier quota for the chosen voice type |
 | Secrets | Cloud Run env vars from **Secret Manager** | One secret per key |
 | Database | SQLite inside the container | See persistence below |
@@ -26,7 +26,7 @@ gcloud run deploy kaarigar-hisaab \
   --memory 512Mi --cpu 1 --concurrency 40 \
   --min-instances 0 --max-instances 1 \
   --allow-unauthenticated \
-  --set-secrets GEMINI_API_KEY=gemini-key:latest,SECRET_KEY=app-secret-key:latest
+  --set-secrets GEMINI_API_KEY_PRIMARY=gemini-key-primary:latest,GEMINI_API_KEY_SECONDARY=gemini-key-secondary:latest,GROQ_API_KEY=groq-key:latest,SECRET_KEY=app-secret-key:latest
 ```
 - `--max-instances 1` keeps one SQLite file consistent and caps cost.
 - Health check route: `GET /healthz`.
@@ -50,6 +50,6 @@ The container filesystem resets on restart.
 ## Day-one checklist
 1. Create project, enable Cloud Run, Artifact Registry, Cloud Build, Secret Manager,
    Text-to-Speech APIs; set the budget alert.
-2. Store the Gemini key in Secret Manager.
+2. Store both Gemini keys, the Groq key and a random `SECRET_KEY` in Secret Manager.
 3. Deploy a hello-world `/healthz` in the first hour.
 4. Redeploy after each working phase; keep the public URL in the README.

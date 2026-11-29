@@ -21,7 +21,9 @@ app/
     engine.py             # pure functions: pending, earned, due, rejection_rate
     alerts.py             # rate_cut, unreturned_rejection, fair_wage
   ai/
-    extract.py            # Gemini call -> ParsedEvent; clarify questions
+    providers.py          # Gemini and Groq clients -> JSON text; quota vs other errors
+    llm.py                # failover chain: keys x models, cooldown on 429, total budget
+    extract.py            # LLM chain -> ParsedEvent; clarify questions
     prompts.py            # system prompt + few-shot examples (gu/hi/hinglish)
     tts.py                # Cloud TTS with cache
   services/
@@ -71,9 +73,21 @@ Rules for the prompt:
 - Resolve self-corrections to the last stated value ("200 nahi 180" -> 180).
 - Understand Hindi/Gujarati number words (das, bees, pachaas, sau, dodh/dedh, adhi...).
 - Put anything ambiguous in `missing_fields`.
-- Temperature 0; use a fast Flash model; timeout 8 s; on failure show "Dobara boliye" (say again).
+- Temperature 0; use a fast Flash model; on failure show "Dobara boliye" (say again).
 Contractor names are fuzzy-matched in Python (rapidfuzz) against existing contractors; on a
 tie, ask which one.
+
+## LLM failover (`app/ai/llm.py`)
+Every extraction goes through one chain, tried in order:
+1. Primary Gemini key x each model in `GEMINI_MODELS`
+   (default `gemini-2.5-flash`, `gemini-3-flash-preview`, `gemini-3.1-flash-lite`).
+2. Secondary Gemini key x the same models.
+3. Groq (`GROQ_MODEL`, default `openai/gpt-oss-120b`), JSON mode with the schema in the prompt.
+
+A 429 puts that key+model on a 60 s cooldown. Timeouts, 5xx and invalid JSON fail over
+to the next entry without cooldown. Each call has its own timeout (8 s; Gemini enforces a
+10 s minimum) and the whole chain stops after `LLM_TOTAL_BUDGET_S` (20 s). Output is
+always validated by the same Pydantic schema, whichever provider answered.
 
 ## Request flow (HTMX)
 1. `POST /compose` (textarea text) -> extract -> validate -> if missing fields return

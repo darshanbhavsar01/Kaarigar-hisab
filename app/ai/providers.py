@@ -1,0 +1,109 @@
+"""One class per LLM backend. Each turns (system, user, schema) into a JSON string.
+
+Providers only talk to the network and translate failures into two exception types,
+so the failover chain in `llm.py` can decide what to do without knowing any SDK.
+"""
+
+import json
+from dataclasses import dataclass
+
+import httpx
+from google import genai
+from google.genai import errors as genai_errors
+from google.genai import types
+from pydantic import BaseModel
+
+GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
+
+
+class ProviderError(Exception):
+    """The call failed; try the next provider."""
+
+
+class QuotaError(ProviderError):
+    """Rate limit or quota exhausted; skip this provider for a cooldown period."""
+
+
+@dataclass
+class GeminiProvider:
+    api_key: str
+    model: str
+    timeout_s: float
+    key_label: str
+
+    @property
+    def label(self) -> str:
+        return f"gemini:{self.key_label}:{self.model}"
+
+    def generate(self, system: str, user: str, schema: type[BaseModel]) -> str:
+        client = genai.Client(
+            api_key=self.api_key,
+            # The Gemini API rejects deadlines under 10 s.
+            http_options=types.HttpOptions(timeout=int(max(self.timeout_s, 10.0) * 1000)),
+        )
+        config = types.GenerateContentConfig(
+            system_instruction=system,
+            temperature=0,
+            response_mime_type="application/json",
+            response_schema=schema,
+            thinking_config=_thinking_for(self.model),
+        )
+        try:
+            response = client.models.generate_content(
+                model=self.model, contents=user, config=config
+            )
+        except genai_errors.APIError as exc:
+            raise _classify(exc.code, str(exc)) from exc
+        except Exception as exc:  # timeouts and connection errors
+            raise ProviderError(str(exc)) from exc
+        if not response.text:
+            raise ProviderError("empty response")
+        return response.text
+
+
+def _thinking_for(model: str) -> types.ThinkingConfig:
+    # Extraction is simple; minimal thinking keeps latency inside the 8 s budget.
+    if model.startswith("gemini-2.5"):
+        return types.ThinkingConfig(thinking_budget=0)
+    return types.ThinkingConfig(thinking_level="low")
+
+
+@dataclass
+class GroqProvider:
+    api_key: str
+    model: str
+    timeout_s: float
+
+    @property
+    def label(self) -> str:
+        return f"groq:{self.model}"
+
+    def generate(self, system: str, user: str, schema: type[BaseModel]) -> str:
+        schema_text = json.dumps(schema.model_json_schema())
+        payload = {
+            "model": self.model,
+            "temperature": 0,
+            "response_format": {"type": "json_object"},
+            "messages": [
+                {
+                    "role": "system",
+                    "content": f"{system}\n\nReply with JSON only, matching "
+                    f"this JSON Schema:\n{schema_text}",
+                },
+                {"role": "user", "content": user},
+            ],
+        }
+        headers = {"Authorization": f"Bearer {self.api_key}"}
+        try:
+            r = httpx.post(GROQ_URL, json=payload, headers=headers, timeout=self.timeout_s)
+        except httpx.HTTPError as exc:
+            raise ProviderError(str(exc)) from exc
+        if r.status_code != 200:
+            raise _classify(r.status_code, r.text[:200])
+        return r.json()["choices"][0]["message"]["content"]
+
+
+def _classify(status: int | None, detail: str) -> ProviderError:
+    if status == 429:
+        return QuotaError(detail)
+    return ProviderError(f"HTTP {status}: {detail}")

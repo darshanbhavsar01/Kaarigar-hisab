@@ -24,7 +24,7 @@ Requires Python 3.12. No Node or npm.
 python3.12 -m venv .venv
 # Windows: .venv\Scripts\activate    macOS/Linux: source .venv/bin/activate
 pip install -e ".[dev]"
-cp .env.example .env          # add your GEMINI_API_KEY
+cp .env.example .env          # add Gemini keys (primary, secondary) and Groq key
 uvicorn app.main:app --reload
 ```
 

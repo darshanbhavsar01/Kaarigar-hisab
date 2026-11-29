@@ -13,6 +13,7 @@ still have a working demo.
 | Phase | Scope | Status |
 | --- | --- | --- |
 | 0 | Skeleton, tooling, `/healthz`, Cloud Run | Code done; first deploy pending billing |
+| 0.5 | LLM failover chain (2 Gemini keys x 3 models, then Groq) | Done |
 | 1 | Ledger engine + alerts, 100% tested | Todo |
 | 2 | Data model, demo seed, read-only screens | Todo |
 | 3 | Voice compose: extract, ask-back, confirm, save | Todo |
@@ -78,7 +79,8 @@ Pure Python, no DB, no AI. Everything uses `Decimal` quantised to 0.01.
 - `schemas.ParsedEvent` per the AI contract in ARCHITECTURE.md.
 - `app/ai/prompts.py`: system prompt + few-shot examples in Gujarati, Hindi, Hinglish,
   covering self-corrections ("200 nahi 180") and number words (bees, pachaas, dedh sau).
-- `app/ai/extract.py`: Gemini Flash, temperature 0, 8 s timeout, `response_schema`;
+- `app/ai/extract.py`: calls `llm.get_chain().generate(...)` (failover chain, already
+  built and tested in `app/ai/llm.py`), temperature 0, `response_schema`;
   on any failure the UI says "Dobara boliye".
 - Contractor fuzzy match with rapidfuzz in Python; on a tie, ask which one.
 - Missing field -> `partials/ask_back.html` (one question + quick-reply chips).
