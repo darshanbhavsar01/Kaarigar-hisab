@@ -151,4 +151,28 @@ STRINGS: dict[str, str] = {
     "stmt_settled": "Hisaab poora hai.",
     "stmt_thanks": "Dhanyavaad.",
     "reset_demo": "Demo dobara shuru karo",
+    # PIN lock and Wispr Flow dictionary
+    "pin_title": "Apna PIN daaliye",
+    "pin_wrong": "Galat PIN. {n} baar aur.",
+    "pin_locked": "Bahut baar galat. {m} minute baad koshish karein.",
+    "pin_delete": "Mitao",
+    "pin_progress": "4 mein se {n}",
+    "pin_section": "PIN taala",
+    "pin_help": "Saanjhe phone ke liye: 30 minute baad app yeh PIN maangega.",
+    "pin_new": "Naya 4 ank ka PIN",
+    "pin_confirm": "PIN dobara daaliye",
+    "pin_set": "PIN lagao",
+    "pin_remove": "PIN hatao",
+    "pin_lock_now": "Abhi taala lagao",
+    "pin_on": "PIN laga hua hai.",
+    "pin_mismatch": "PIN mel nahi khaye, ya 4 ank nahi.",
+    "pin_saved": "PIN lag gaya.",
+    "pin_forgot": "PIN bhool gaye? User badlo",
+    "dict_section": "Wispr Flow shabdkosh",
+    "dict_help": (
+        "Apne seth ke naam aur kaam ke shabd download karein, phir"
+        " Wispr Flow mein import karein (Dictionary, Import), taaki sahi likhe jaayein."
+    ),
+    "dict_words": "Shabd (CSV)",
+    "dict_corrections": "Sudhaar (CSV)",
 }

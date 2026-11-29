@@ -153,4 +153,28 @@ STRINGS: dict[str, str] = {
     "stmt_settled": "हिसाब पूरा है।",
     "stmt_thanks": "धन्यवाद।",
     "reset_demo": "डेमो दोबारा शुरू करो",
+    # PIN lock and Wispr Flow dictionary
+    "pin_title": "अपना PIN डालिए",
+    "pin_wrong": "गलत PIN। {n} बार और।",
+    "pin_locked": "बहुत बार गलत। {m} मिनट बाद कोशिश करें।",
+    "pin_delete": "मिटाओ",
+    "pin_progress": "4 में से {n}",
+    "pin_section": "PIN ताला",
+    "pin_help": "साझा फ़ोन के लिए: 30 मिनट बाद ऐप यह PIN माँगेगा।",
+    "pin_new": "नया 4 अंक का PIN",
+    "pin_confirm": "PIN दोबारा डालिए",
+    "pin_set": "PIN लगाओ",
+    "pin_remove": "PIN हटाओ",
+    "pin_lock_now": "अभी ताला लगाओ",
+    "pin_on": "PIN लगा हुआ है।",
+    "pin_mismatch": "PIN मेल नहीं खाए, या 4 अंक नहीं।",
+    "pin_saved": "PIN लग गया।",
+    "pin_forgot": "PIN भूल गए? यूज़र बदलो",
+    "dict_section": "Wispr Flow शब्दकोश",
+    "dict_help": (
+        "अपने सेठ के नाम और काम के शब्द डाउनलोड करें, फिर"
+        " Wispr Flow में इम्पोर्ट करें (Dictionary, Import), ताकि सही लिखे जाएँ।"
+    ),
+    "dict_words": "शब्द (CSV)",
+    "dict_corrections": "सुधार (CSV)",
 }

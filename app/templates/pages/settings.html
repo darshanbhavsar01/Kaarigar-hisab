@@ -23,6 +23,51 @@
   </button>
 </form>
 
+<section class="mt-4 rounded-card border border-border bg-surface p-5" aria-labelledby="pin-title">
+  <h2 id="pin-title" class="flex items-center gap-2 text-h2 font-semibold">{{ icon("lock", "size-5") }}{{ t.pin_section }}</h2>
+  <p class="mt-1 text-label text-text-muted">{{ t.pin_help }}</p>
+  {% if pin_status == "saved" %}<p class="mt-3 text-body text-success" role="status">{{ t.pin_saved }}</p>{% endif %}
+  {% if pin_status == "mismatch" %}<p class="mt-3 text-body text-danger" role="alert">{{ t.pin_mismatch }}</p>{% endif %}
+  {% if worker.pin_hash %}
+  <p class="mt-3 text-body">{{ t.pin_on }}</p>
+  <div class="mt-3 grid grid-cols-2 gap-3">
+    <form method="post" action="/settings/lock">
+      <button type="submit" class="min-h-12 w-full rounded-btn bg-brand text-label font-semibold text-white">{{ t.pin_lock_now }}</button>
+    </form>
+    <form method="post" action="/settings/pin/remove">
+      <button type="submit" class="min-h-12 w-full rounded-btn border border-border text-label font-medium">{{ t.pin_remove }}</button>
+    </form>
+  </div>
+  {% else %}
+  <form method="post" action="/settings/pin" class="mt-3 grid grid-cols-2 gap-3">
+    <label class="text-caption text-text-muted">{{ t.pin_new }}
+      <input name="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required autocomplete="new-password"
+             class="num mt-1 block min-h-12 w-full rounded-btn border border-border px-3 text-h2 tracking-[0.5em] text-text focus:border-brand focus:outline-none">
+    </label>
+    <label class="text-caption text-text-muted">{{ t.pin_confirm }}
+      <input name="confirm" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required autocomplete="new-password"
+             class="num mt-1 block min-h-12 w-full rounded-btn border border-border px-3 text-h2 tracking-[0.5em] text-text focus:border-brand focus:outline-none">
+    </label>
+    <button type="submit" class="col-span-2 min-h-12 rounded-btn bg-brand text-label font-semibold text-white">{{ t.pin_set }}</button>
+  </form>
+  {% endif %}
+</section>
+
+<section class="mt-4 rounded-card border border-border bg-surface p-5" aria-labelledby="dict-title">
+  <h2 id="dict-title" class="text-h2 font-semibold">{{ t.dict_section }}</h2>
+  <p class="mt-1 text-label text-text-muted">{{ t.dict_help }}</p>
+  <div class="mt-3 grid grid-cols-2 gap-3">
+    <a href="/settings/dictionary.csv" download
+       class="inline-flex min-h-12 items-center justify-center gap-2 rounded-btn border border-border text-label font-medium text-brand">
+      {{ icon("download", "size-5") }}{{ t.dict_words }}
+    </a>
+    <a href="/settings/dictionary-corrections.csv" download
+       class="inline-flex min-h-12 items-center justify-center gap-2 rounded-btn border border-border text-label font-medium text-brand">
+      {{ icon("download", "size-5") }}{{ t.dict_corrections }}
+    </a>
+  </div>
+</section>
+
 {% if worker.is_demo %}
 <form method="post" action="/settings/reset-demo" class="mt-4">
   <button type="submit" class="min-h-12 w-full rounded-btn border border-border bg-surface text-label font-medium text-text">

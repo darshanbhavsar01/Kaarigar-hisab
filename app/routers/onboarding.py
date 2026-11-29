@@ -9,7 +9,7 @@ from app.db import DbSession
 from app.i18n import LANGUAGES, get_strings
 from app.models import Worker
 from app.seed import seed_demo
-from app.web import remember_worker, render
+from app.web import mark_unlocked, remember_worker, render
 
 router = APIRouter(prefix="/onboarding")
 LANG_CODES = {code for code, _ in LANGUAGES}
@@ -57,4 +57,7 @@ def demo_login(session: DbSession) -> RedirectResponse:
     assert worker.id is not None
     response = RedirectResponse("/", status_code=303)
     remember_worker(response, worker.id)
+    # Everyone trying the demo shares this worker; a PIN one visitor set must not lock
+    # out the next. It still locks after idle time or "Lock now" in that browser.
+    mark_unlocked(response, worker.id)
     return response

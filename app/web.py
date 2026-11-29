@@ -7,7 +7,7 @@ from typing import Any
 from fastapi import Request, Response
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
-from itsdangerous import BadSignature, URLSafeSerializer
+from itsdangerous import BadData, BadSignature, URLSafeSerializer, URLSafeTimedSerializer
 
 from app.config import get_settings
 from app.db import DbSession
@@ -45,11 +45,18 @@ templates.env.globals["tts_key"] = tts_key
 templates.env.globals["speech_lang"] = speech_lang
 
 COOKIE = "kh_worker"
+UNLOCK_COOKIE = "kh_unlock"
 ONE_YEAR = 365 * 24 * 3600
+# With a PIN set, the app locks itself after this long without use (shared phones).
+UNLOCK_IDLE_S = 30 * 60
 
 
 class NeedsOnboarding(Exception):
     """No valid worker cookie; the app redirects to onboarding."""
+
+
+class NeedsUnlock(Exception):
+    """The worker has a PIN and this browser has not entered it recently."""
 
 
 def _serializer() -> URLSafeSerializer:
@@ -71,7 +78,34 @@ def forget_worker(response: Response) -> None:
     response.delete_cookie(COOKIE)
 
 
-def current_worker(request: Request, session: DbSession) -> Worker:
+def _unlock_serializer() -> URLSafeTimedSerializer:
+    return URLSafeTimedSerializer(get_settings().secret_key, salt="unlock")
+
+
+def mark_unlocked(response: Response, worker_id: int) -> None:
+    response.set_cookie(
+        UNLOCK_COOKIE, _unlock_serializer().dumps(worker_id), max_age=UNLOCK_IDLE_S,
+        httponly=True, samesite="lax", secure=get_settings().app_env == "prod",
+    )  # fmt: skip
+
+
+def lock(response: Response) -> None:
+    response.delete_cookie(UNLOCK_COOKIE)
+
+
+def unlocked_worker_id(request: Request) -> int | None:
+    """Worker id from a fresh unlock cookie (signed, at most UNLOCK_IDLE_S old)."""
+    try:
+        value = _unlock_serializer().loads(
+            request.cookies.get(UNLOCK_COOKIE, ""), max_age=UNLOCK_IDLE_S
+        )
+    except BadData:
+        return None
+    return value if isinstance(value, int) else None
+
+
+def cookie_worker(request: Request, session: DbSession) -> Worker:
+    """Who this browser belongs to (no PIN check). Used by the unlock screen itself."""
     try:
         worker_id = _serializer().loads(request.cookies.get(COOKIE, ""))
     except BadSignature:
@@ -79,6 +113,14 @@ def current_worker(request: Request, session: DbSession) -> Worker:
     worker = session.get(Worker, worker_id)
     if worker is None:
         raise NeedsOnboarding
+    return worker
+
+
+def current_worker(request: Request, session: DbSession) -> Worker:
+    """The worker, and only if her PIN (when set) was entered in the last 30 minutes."""
+    worker = cookie_worker(request, session)
+    if worker.pin_hash and unlocked_worker_id(request) != worker.id:
+        raise NeedsUnlock
     return worker
 
 

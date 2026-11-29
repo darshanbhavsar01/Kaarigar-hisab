@@ -4,13 +4,13 @@ import datetime as dt
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from app.db import DbSession
 from app.i18n import LANGUAGES, get_strings
 from app.models import Worker
 from app.seed import reset_demo
-from app.services import ledger_view
+from app.services import dictionary, ledger_view
 from app.services.earnings import earnings_view
 from app.web import current_worker, forget_worker, remember_worker, render
 
@@ -70,11 +70,39 @@ def earnings(
 
 
 @router.get("/settings", response_class=HTMLResponse)
-def settings(request: Request, worker: CurrentWorker) -> HTMLResponse:
+def settings(request: Request, worker: CurrentWorker, pin: str = "") -> HTMLResponse:
     return render(
         request, "pages/settings.html", worker.language, nav="settings",
         worker=worker, languages=LANGUAGES,
+        pin_status=pin if pin in {"saved", "mismatch"} else "",
     )  # fmt: skip
+
+
+def _names_and_items(session: DbSession, worker: Worker) -> tuple[list[str], list[str]]:
+    ledgers = ledger_view.load_ledgers(session, _wid(worker))
+    names = [x.contractor.name for x in ledgers]
+    items = list(dict.fromkeys(b.item for x in ledgers for b in x.batches))
+    return names, items
+
+
+def _csv(body: str, filename: str) -> Response:
+    return Response(
+        body, media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )  # fmt: skip
+
+
+@router.get("/settings/dictionary.csv")
+def dictionary_words(worker: CurrentWorker, session: DbSession) -> Response:
+    names, items = _names_and_items(session, worker)
+    return _csv(dictionary.to_csv(dictionary.words(names, items)), "kaarigar-words.csv")
+
+
+@router.get("/settings/dictionary-corrections.csv")
+def dictionary_corrections(worker: CurrentWorker, session: DbSession) -> Response:
+    names, _ = _names_and_items(session, worker)
+    rows = dictionary.corrections(names)
+    return _csv(dictionary.to_csv(rows), "kaarigar-corrections.csv")
 
 
 @router.post("/settings/language")

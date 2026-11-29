@@ -19,7 +19,7 @@ still have a working demo.
 | 3 | Voice compose: extract, ask-back, confirm, save | Done |
 | 4 | Suno (TTS) and WhatsApp statement | Done |
 | 5 | P0.5 polish: earnings, fair-wage meter, alert banners, quality bar | Done (live-URL rehearsal waits for deploy) |
-| 6 | P1 stretch: language toggle, PIN, dictionary CSV | Todo |
+| 6 | P1 stretch: language toggle, PIN, dictionary CSV | Done |
 | 7 | P2 for finale: parchi audit, income PDF, organiser view, persistence | Todo |
 
 Update the Status column in the same commit that finishes a phase.
@@ -186,6 +186,27 @@ As built:
 
 Language toggle in Settings, 4-digit PIN (hashed), craft dictionary CSV export for the
 Wispr Flow Personal Dictionary, monthly earnings query.
+
+As built:
+- Language toggle (Phase 2) and the earnings question (Phase 4) were already done.
+- **PIN lock** (`services/pin.py`, `routers/pin.py`): Settings -> set a 4-digit PIN
+  (typed twice). Stored as PBKDF2-SHA256, 200k iterations, random salt. With a PIN, the
+  app asks for it after 30 minutes without use (signed `kh_unlock` cookie, refreshed on
+  every request by a small middleware) or right away via "Abhi taala lagao". Unlock
+  screen is a big PIN pad that submits itself at 4 digits. 5 wrong tries -> 5-minute
+  lockout (in memory; fine for one Cloud Run instance). "PIN bhool gaye?" switches user,
+  so a forgotten PIN never exposes her ledger.
+- The shared demo worker: logging in via "Demo dekhiye" counts as unlocked, so a PIN one
+  visitor sets cannot lock out the next; "Demo dobara shuru karo" clears it.
+- **Wispr Flow dictionary** (`services/dictionary.py`): two downloads in Settings,
+  following Wispr Flow's bulk-import rules (CSV, no header, RFC 4180 quoting, max 1,000
+  entries, entries up to 60 characters):
+  `kaarigar-words.csv` (one column: her contractor names and items first, then craft
+  and number words like aari, zari, agarbatti, bhaav, dodh, adhi) and
+  `kaarigar-corrections.csv` (two columns: "Ramesh bhai" -> "Rameshbhai",
+  "Seth ji" -> "Sethji", "agar batti" -> "agarbatti").
+  Import in the Wispr Flow desktop app: Dictionary -> Import.
+- Checked in Edge at 360px: PIN pad, wrong/right PIN, CSV download; axe violations 0.
 
 ## Phase 7: P2 for the finale (13 Dec)
 

@@ -36,6 +36,9 @@ On the first screen, tap **Demo dekhiye (Sunita ben)** to open the seeded demo l
 The local database is `data/kaarigar.db`; delete it to start fresh, or use
 Settings -> "Demo dobara shuru karo" to reset only the demo ledger.
 
+Settings also has the PIN lock for shared phones and the Wispr Flow dictionary
+downloads (import them in Wispr Flow desktop: Dictionary -> Import).
+
 ## CSS (Tailwind standalone CLI)
 
 Download the Tailwind **v4.1.11** standalone binary for your OS from

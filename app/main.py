@@ -10,9 +10,16 @@ from sqlmodel import Session
 
 from app.config import get_settings
 from app.db import get_engine, init_db
-from app.routers import compose, media, onboarding, pages
+from app.routers import compose, media, onboarding, pages, pin
 from app.seed import seed_demo
-from app.web import APP_DIR, NeedsOnboarding
+from app.web import (
+    APP_DIR,
+    UNLOCK_COOKIE,
+    NeedsOnboarding,
+    NeedsUnlock,
+    mark_unlocked,
+    unlocked_worker_id,
+)
 
 
 @asynccontextmanager
@@ -24,11 +31,30 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     yield
 
 
-def _to_onboarding(request: Request, exc: NeedsOnboarding) -> Response:
+def _redirect(request: Request, path: str) -> Response:
     # HTMX requests need a header, not a 303, or the redirect lands inside a fragment.
     if "HX-Request" in request.headers:
-        return Response(status_code=204, headers={"HX-Redirect": "/onboarding"})
-    return RedirectResponse("/onboarding", status_code=303)
+        return Response(status_code=204, headers={"HX-Redirect": path})
+    return RedirectResponse(path, status_code=303)
+
+
+def _to_onboarding(request: Request, exc: NeedsOnboarding) -> Response:
+    return _redirect(request, "/onboarding")
+
+
+def _to_unlock(request: Request, exc: NeedsUnlock) -> Response:
+    return _redirect(request, "/unlock")
+
+
+async def _keep_unlocked(request: Request, call_next):
+    """Sliding PIN timeout: any request while unlocked restarts the 30-minute clock,
+    unless the route itself just locked or unlocked (it already set the cookie)."""
+    response = await call_next(request)
+    worker_id = unlocked_worker_id(request)
+    touched = any(UNLOCK_COOKIE in v for v in response.headers.getlist("set-cookie"))
+    if worker_id is not None and not touched:
+        mark_unlocked(response, worker_id)
+    return response
 
 
 def create_app() -> FastAPI:
@@ -40,6 +66,8 @@ def create_app() -> FastAPI:
     )
     app.mount("/static", StaticFiles(directory=APP_DIR / "static"), name="static")
     app.add_exception_handler(NeedsOnboarding, _to_onboarding)  # type: ignore[arg-type]
+    app.add_exception_handler(NeedsUnlock, _to_unlock)  # type: ignore[arg-type]
+    app.middleware("http")(_keep_unlocked)
 
     @app.get("/healthz")
     def healthz() -> dict[str, str]:
@@ -48,6 +76,7 @@ def create_app() -> FastAPI:
     app.include_router(onboarding.router)
     app.include_router(compose.router)
     app.include_router(media.router)
+    app.include_router(pin.router)
     app.include_router(pages.router)
     return app
 

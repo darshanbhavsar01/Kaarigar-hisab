@@ -162,4 +162,28 @@ STRINGS: dict[str, str] = {
     "stmt_settled": "Account is settled.",
     "stmt_thanks": "Thank you.",
     "reset_demo": "Reset demo data",
+    # PIN lock and Wispr Flow dictionary
+    "pin_title": "Enter your PIN",
+    "pin_wrong": "Wrong PIN. {n} tries left.",
+    "pin_locked": "Too many tries. Try again in {m} minutes.",
+    "pin_delete": "Delete",
+    "pin_progress": "{n} of 4 digits",
+    "pin_section": "PIN lock",
+    "pin_help": "For a shared phone: the app asks for this PIN after 30 minutes unused.",
+    "pin_new": "New 4-digit PIN",
+    "pin_confirm": "Enter the PIN again",
+    "pin_set": "Set PIN",
+    "pin_remove": "Remove PIN",
+    "pin_lock_now": "Lock now",
+    "pin_on": "PIN is on.",
+    "pin_mismatch": "PINs did not match, or not 4 digits.",
+    "pin_saved": "PIN saved.",
+    "pin_forgot": "Forgot PIN? Change user",
+    "dict_section": "Wispr Flow dictionary",
+    "dict_help": (
+        "Download your contractor names and craft words,"
+        " then import them in Wispr Flow (Dictionary, Import) so they are spelled right."
+    ),
+    "dict_words": "Words (CSV)",
+    "dict_corrections": "Corrections (CSV)",
 }

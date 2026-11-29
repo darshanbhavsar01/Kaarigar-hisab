@@ -36,10 +36,13 @@ app/
     speech.py             # spoken sentences from ledger numbers (read-back, Suno)
     queries.py            # answers to due / earnings / top-rejection questions
     earnings.py           # rolling 7/30-day earnings + fair-wage comparison
+    pin.py                # PIN hashing + wrong-try lockout
+    dictionary.py         # Wispr Flow dictionary CSV export
     events.py             # apply confirmed ParsedEvent to DB (batch matching FIFO)
     statements.py         # WhatsApp text builder (polite templates)
   i18n/{en,hi,gu,hinglish}.py  # all UI strings + month names; numbers.py formats ₹ and %
-  routers/                # onboarding.py, pages.py (home, contractors, earnings, settings); compose, share later
+  routers/                # onboarding, pages (home, contractors, earnings, settings,
+                          #   dictionary CSV), compose, media (tts, share), pin (unlock)
   templates/
     base.html
     pages/                # full pages
@@ -60,7 +63,7 @@ README.md
 ## Data model (SQLModel)
 | Table | Fields |
 | --- | --- |
-| Worker | id, name, phone?, language (gu/hi/hinglish), pin_hash?, upi_id?, is_demo, created_at |
+| Worker | id, name, phone?, language (gu/hi/hinglish), pin_hash? (PBKDF2), upi_id?, is_demo, created_at |
 | Contractor | id, worker_id, name, phone?, created_at |
 | Batch | id, contractor_id, item, pieces_in, rate_per_piece (Decimal), date, status (open/closed) |
 | ReturnEntry | id, batch_id, pieces_returned, date |
