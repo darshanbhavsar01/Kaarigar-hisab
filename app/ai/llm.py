@@ -63,8 +63,13 @@ class LLMChain:
                 wait = min(max(exc.retry_after_s or 0, self.cooldown_s), MAX_COOLDOWN_S)
                 self._blocked_until[provider.label] = self.clock() + wait
                 log.warning("quota exhausted on %s, failing over", provider.label)
-            except (ProviderError, ValidationError) as exc:
+            except ProviderError as exc:
+                # A timeout or 5xx often repeats for a while (seen live: a model hanging
+                # 10 s per request), so rest it briefly instead of retrying next time.
+                self._blocked_until[provider.label] = self.clock() + self.cooldown_s
                 log.warning("%s failed (%s), failing over", provider.label, type(exc).__name__)
+            except ValidationError:
+                log.warning("%s returned invalid JSON, failing over", provider.label)
         raise AllProvidersFailed
 
 

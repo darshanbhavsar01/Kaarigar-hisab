@@ -73,8 +73,20 @@ def test_quota_error_puts_provider_on_cooldown() -> None:
     assert a.calls == 2
 
 
-def test_plain_error_is_retried_next_request() -> None:
+def test_timeout_rests_the_provider_for_the_cooldown() -> None:
+    clock = FakeClock()
     a, b = Fake("a", ProviderError("timeout")), Fake("b", '{"pieces": 5}')
+    c = chain([a, b], clock)
+    c.generate("s", "u", Out)
+    c.generate("s", "u", Out)
+    assert a.calls == 1
+    clock.now = 61
+    c.generate("s", "u", Out)
+    assert a.calls == 2
+
+
+def test_invalid_json_is_retried_next_request() -> None:
+    a, b = Fake("a", "not json"), Fake("b", '{"pieces": 5}')
     c = chain([a, b])
     c.generate("s", "u", Out)
     c.generate("s", "u", Out)

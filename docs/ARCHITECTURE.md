@@ -112,8 +112,9 @@ Every extraction goes through one chain, tried in order:
 2. Secondary Gemini key x the same models.
 3. Groq (`GROQ_MODEL`, default `openai/gpt-oss-120b`), JSON mode with the schema in the prompt.
 
-A 429 puts that key+model on a 60 s cooldown. Timeouts, 5xx and invalid JSON fail over
-to the next entry without cooldown. Each call has its own timeout (8 s; Gemini enforces a
+A 429 puts that key+model on cooldown for Gemini's own retry delay (60 s to 1 h).
+Timeouts and 5xx also rest it for 60 s (seen live: one model hanging 10 s per request).
+Invalid JSON just fails over. Each call has its own timeout (8 s; Gemini enforces a
 10 s minimum) and the whole chain stops after `LLM_TOTAL_BUDGET_S` (20 s). Output is
 always validated by the same Pydantic schema, whichever provider answered.
 
