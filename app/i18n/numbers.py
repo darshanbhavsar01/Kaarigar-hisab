@@ -33,3 +33,15 @@ def format_percent(ratio: Decimal) -> str:
     """0.1 -> '10%', 0.0465 -> '4.7%'."""
     pct = (ratio * 100).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)
     return f"{pct.normalize():f}%" if pct == pct.to_integral() else f"{pct}%"
+
+
+def speak_inr(amount: Decimal, rupees: str, rupees_paise: str) -> str:
+    """Money written the way TTS should say it: '640 रुपये', '2 रुपये 50 पैसे'.
+
+    The two templates come from the speech language's string table.
+    """
+    value = abs(amount.quantize(PAISA, rounding=ROUND_HALF_UP))
+    whole, paise = divmod(value, 1)
+    if paise:
+        return rupees_paise.format(r=int(whole), p=int(paise * 100))
+    return rupees.format(r=int(whole))

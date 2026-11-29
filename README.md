@@ -11,6 +11,7 @@ Live: _URL added after first deploy_
 ## Docs
 
 - [docs/PLAN.md](docs/PLAN.md): build phases, status, decisions, how we split work
+- [docs/DEMO.md](docs/DEMO.md): the rehearsed 90-second demo script with expected numbers
 - [docs/PRODUCT.md](docs/PRODUCT.md): users, flows, features, demo data
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): stack, data model, AI contract
 - [docs/DESIGN.md](docs/DESIGN.md): design system and screens
@@ -32,7 +33,8 @@ Open http://localhost:8000. Health check: http://localhost:8000/healthz.
 
 On the first screen, tap **Demo dekhiye (Sunita ben)** to open the seeded demo ledger
 (Rameshbhai due ₹640), or pick a language and enter a name to start an empty one.
-The local database is `data/kaarigar.db`; delete it to start fresh.
+The local database is `data/kaarigar.db`; delete it to start fresh, or use
+Settings -> "Demo dobara shuru karo" to reset only the demo ledger.
 
 ## CSS (Tailwind standalone CLI)
 

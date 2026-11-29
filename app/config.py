@@ -54,9 +54,22 @@ class Settings(BaseSettings):
     llm_total_budget_s: float = 20.0
     llm_cooldown_s: float = 60.0
 
+    # Speech: Gemini TTS on the AI Studio keys (secondary key first, to spread quota);
+    # Cloud TTS only once GCP billing is on.
+    tts_models: str = (
+        "gemini-3.8-flash-lite-tts,gemini-3.1-flash-tts-preview,gemini-2.5-flash-preview-tts"
+    )
+    tts_voice: str = "Kore"
+    cloud_tts_enabled: bool = False
+    tts_cache_dir: str = "tts_cache"
+
     @property
     def gemini_model_list(self) -> list[str]:
         return [m.strip() for m in self.gemini_models.split(",") if m.strip()]
+
+    @property
+    def tts_model_list(self) -> list[str]:
+        return [m.strip() for m in self.tts_models.split(",") if m.strip()]
 
 
 @lru_cache

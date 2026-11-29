@@ -25,12 +25,33 @@
 {% endif %}
 {%- endmacro %}
 
-{% macro alert_banner(alert) -%}
+{% macro suno(text, t, autoplay=false, cls="") -%}
+{% if text %}
+{% set src = "/tts?key=" ~ tts_key(text, speech_lang(t._lang)) %}
+{# Plays the spoken version; "playing" only styles the button while audio runs. #}
+<button type="button" x-data="{ playing: false }" :aria-pressed="playing"
+        @click="const a = new Audio('{{ src }}'); playing = true; a.onended = a.onerror = () => playing = false; a.play().catch(() => playing = false)"
+        {% if autoplay %}x-init="$nextTick(() => $el.click())"{% endif %}
+        class="inline-flex min-h-12 shrink-0 items-center gap-2 rounded-btn border border-border bg-surface px-4 text-label font-medium text-brand {{ cls }}"
+        :class="playing && 'bg-brand-soft'">
+  {{ icon("volume-2", "size-5") }}{{ t.listen }}
+</button>
+{% endif %}
+{%- endmacro %}
+
+{% macro alert_banner(alert, t, link=false) -%}
 {% set soft = "bg-danger-soft" if alert.severity == "danger" else "bg-warning-soft" %}
 {% set ink = "text-danger" if alert.severity == "danger" else "text-warning" %}
-<div class="flex items-start gap-3 rounded-card {{ soft }} p-4" role="note">
-  <span class="{{ ink }} mt-0.5">{{ icon("circle-alert" if alert.severity == "danger" else "triangle-alert") }}</span>
-  <p class="text-body">{{ alert.text }}</p>
+<div class="rounded-card {{ soft }} p-4" role="note">
+  <div class="flex items-start gap-3">
+    <span class="{{ ink }} mt-0.5">{{ icon("circle-alert" if alert.severity == "danger" else "triangle-alert") }}</span>
+    {% if link %}
+    <a href="/contractors/{{ alert.contractor_id }}" class="-my-3 block min-h-12 flex-1 py-3 text-body underline-offset-4 hover:underline">{{ alert.text }}</a>
+    {% else %}
+    <p class="flex-1 text-body">{{ alert.text }}</p>
+    {% endif %}
+  </div>
+  <div class="mt-2 flex justify-end">{{ suno(alert.speech, t, cls="bg-transparent") }}</div>
 </div>
 {%- endmacro %}
 

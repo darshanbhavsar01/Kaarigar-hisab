@@ -62,7 +62,7 @@ def test_home_view(session: Session) -> None:
     assert view.total_due == D("640.00")
     assert view.contractors_with_due == 1
     assert [a.text for a in view.alerts] == [
-        "20 rejected pieces: material not returned",
+        "Aari embroidery (5 Dec): 20 rejected pieces, material not returned",
         "Aari embroidery: rate cut from ₹3.00 to ₹2.50",
     ]
     assert len(view.recent) == 5
@@ -87,8 +87,8 @@ def test_contractor_detail(session: Session) -> None:
     d = ledger_view.contractor_detail(session, worker.id, ramesh.id, T)
     assert d is not None
     assert [a.text for a in d.alerts] == [
-        "20 rejected pieces: material not returned",
-        "10% rejected in the Aari embroidery batch",
+        "Aari embroidery (5 Dec): 20 rejected pieces, material not returned",
+        "10% rejected in the Aari embroidery (5 Dec) batch",
         "Aari embroidery: rate cut from ₹3.00 to ₹2.50",
     ]
     newest, _, oldest = d.batches
@@ -140,3 +140,20 @@ def test_alert_text_all_kinds_in_gujarati(session: Session) -> None:
     gu = get_strings("gu")
     text = ledger_view.alert_text(HighRejection(1, D("0.12")), gu, {})
     assert text == "કુલ 12% પીસ રિજેક્ટ થયા"
+
+
+def test_top_alerts_prefers_variety_after_live_demo() -> None:
+    from app.schemas import AlertView
+
+    def a(sev: str, kind: str, batch: int | None) -> AlertView:
+        return AlertView(sev, f"{kind}-{batch}", 1, "R", batch, kind=kind)
+
+    after_demo = [
+        a("danger", "UnreturnedMaterial", 1), a("danger", "HighRejection", 1),
+        a("danger", "UnreturnedMaterial", 4), a("danger", "HighRejection", 4),
+        a("warning", "RateCut", 3),
+    ]  # fmt: skip
+    picked = ledger_view.top_alerts(after_demo)
+    assert [x.text for x in picked] == ["UnreturnedMaterial-1", "RateCut-3"]
+    only_red = [a("danger", "UnreturnedMaterial", 1), a("danger", "UnreturnedMaterial", 4)]
+    assert len(ledger_view.top_alerts(only_red)) == 2  # fills up when there is no variety

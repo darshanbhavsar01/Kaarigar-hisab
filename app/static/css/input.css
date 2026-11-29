@@ -39,6 +39,9 @@
   --color-warning-soft: #fff6e5;
   --color-danger: #b91c1c;
   --color-danger-soft: #fdecec;
+  /* WhatsApp-like preview of the shared statement */
+  --color-wa-chat: #e7f3e4;
+  --color-wa-bubble: #d9fdd3;
 
   --font-sans: "Inter", "Noto Sans Gujarati", "Noto Sans Devanagari", system-ui, sans-serif;
 

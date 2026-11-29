@@ -16,7 +16,7 @@ from app.i18n import get_strings
 from app.ledger.engine import LedgerError
 from app.models import VoiceLog, Worker
 from app.schemas import ParsedEvent
-from app.services import compose, tokens
+from app.services import compose, queries, tokens
 from app.services.confirm_view import build_confirm
 from app.services.events import AlreadySaved, apply
 from app.services.ledger_view import ContractorLedger, load_ledgers
@@ -51,9 +51,14 @@ def _record(session: DbSession, worker: Worker, text: str, event: ParsedEvent | 
 
 
 def _render_outcome(
-    request: Request, worker: Worker, draft: compose.Draft, ledgers: list[ContractorLedger]
-) -> HTMLResponse:
+    request: Request, worker: Worker, session: DbSession, draft: compose.Draft,
+    ledgers: list[ContractorLedger],
+) -> HTMLResponse:  # fmt: skip
     t, lang = get_strings(worker.language), worker.language
+    if draft.event.event_type == "query":
+        assert worker.id is not None
+        reply = queries.answer(session, worker.id, draft.event, t, dt.date.today(), draft.text)
+        return render(request, "partials/query_answer.html", lang, a=reply)
     match compose.resolve(draft, ledgers, t):
         case compose.Ask() as ask:
             return render(request, "partials/compose_ask.html", lang, ask=ask,
@@ -90,7 +95,7 @@ def submit(
     chosen = previous.contractor_id if previous else None
     new = compose.Draft(text=full, event=event, log_id=_record(session, worker, full, event),
                         contractor_id=chosen)  # fmt: skip
-    return _render_outcome(request, worker, new, ledgers)
+    return _render_outcome(request, worker, session, new, ledgers)
 
 
 @router.post("/answer", response_class=HTMLResponse)
@@ -105,7 +110,8 @@ def answer(
         updated = compose.apply_answer(current, field, value)
     except ValueError as exc:
         raise HTTPException(status_code=400) from exc
-    return _render_outcome(request, worker, updated, load_ledgers(session, _wid(worker)))
+    ledgers = load_ledgers(session, _wid(worker))
+    return _render_outcome(request, worker, session, updated, ledgers)
 
 
 @router.post("/confirm", response_class=HTMLResponse)

@@ -145,8 +145,6 @@ def resolve(draft: Draft, ledgers: list[ContractorLedger], t: Strings) -> Outcom
             return _work(draft, ledgers, t)
         case "payment":
             return _payment(draft, ledgers, t)
-        case "query":
-            return Notice(t["query_soon"])
         case _:
             return Notice(t["err_not_understood"])
 

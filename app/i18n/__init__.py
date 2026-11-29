@@ -22,10 +22,22 @@ HTML_LANG = {"en": "en", "hi": "hi", "gu": "gu", "hinglish": "hi-Latn"}
 def get_strings(lang: str) -> Strings:
     """Return the string table for `lang`, falling back to English for missing keys."""
     module = _MODULES.get(lang, en)
-    return {**en.STRINGS, **module.STRINGS}
+    # "_lang" lets services find the matching speech strings from any table.
+    return {**en.STRINGS, **module.STRINGS, "_lang": lang if lang in _MODULES else "en"}
 
 
 def format_date(day: dt.date, lang: str) -> str:
     """29 Nov, with the month name in her language."""
     months = getattr(_MODULES.get(lang, en), "MONTHS", en.MONTHS)
     return f"{day.day} {months[day.month - 1]}"
+
+
+def speech_strings(t: Strings) -> Strings:
+    """String table for the TTS voice that matches the display table `t`."""
+    return get_strings(speech_lang(t["_lang"]))
+
+
+def speech_lang(lang: str) -> str:
+    """Language the TTS voice speaks: Hinglish is read from the Devanagari (hi) strings,
+    because Latin-script Hindi is mispronounced."""
+    return "hi" if lang == "hinglish" else lang

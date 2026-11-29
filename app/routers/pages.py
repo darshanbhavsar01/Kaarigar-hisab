@@ -9,8 +9,10 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from app.db import DbSession
 from app.i18n import LANGUAGES, get_strings
 from app.models import Worker
+from app.seed import reset_demo
 from app.services import ledger_view
-from app.web import current_worker, forget_worker, render
+from app.services.earnings import earnings_view
+from app.web import current_worker, forget_worker, remember_worker, render
 
 router = APIRouter()
 CurrentWorker = Annotated[Worker, Depends(current_worker)]
@@ -59,8 +61,12 @@ def contractor_detail(
 
 
 @router.get("/earnings", response_class=HTMLResponse)
-def earnings(request: Request, worker: CurrentWorker) -> HTMLResponse:
-    return render(request, "pages/earnings.html", worker.language, nav="earnings")
+def earnings(
+    request: Request, worker: CurrentWorker, session: DbSession, period: str = "month"
+) -> HTMLResponse:
+    t = get_strings(worker.language)
+    view = earnings_view(session, _wid(worker), period, t, dt.date.today())
+    return render(request, "pages/earnings.html", worker.language, nav="earnings", e=view)
 
 
 @router.get("/settings", response_class=HTMLResponse)
@@ -80,6 +86,18 @@ def set_language(
         session.add(worker)
         session.commit()
     return RedirectResponse("/settings", status_code=303)
+
+
+@router.post("/settings/reset-demo")
+def reset_demo_data(worker: CurrentWorker, session: DbSession) -> RedirectResponse:
+    """Demo worker only: start a rehearsal from the seeded ledger again."""
+    if not worker.is_demo:
+        raise HTTPException(status_code=403)
+    fresh = reset_demo(session)
+    assert fresh.id is not None
+    response = RedirectResponse("/", status_code=303)
+    remember_worker(response, fresh.id)
+    return response
 
 
 @router.post("/settings/logout")

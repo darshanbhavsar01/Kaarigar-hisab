@@ -1,0 +1,54 @@
+"""Sentences for "Suno" (read-back). Built from the speech-language strings and ledger
+numbers only, so the voice never says a number the ledger did not compute."""
+
+from decimal import Decimal
+from typing import TYPE_CHECKING
+
+from app.i18n import Strings
+from app.i18n.numbers import format_percent, speak_inr
+
+if TYPE_CHECKING:  # compose imports ledger_view, which imports this module
+    from app.services.compose import PendingEvent
+
+
+def money(amount: Decimal, ts: Strings) -> str:
+    return speak_inr(amount, ts["speak_rupees"], ts["speak_rupees_paise"])
+
+
+def total_due(amount: Decimal, ts: Strings) -> str:
+    return ts["say_total_due"].format(amount=money(amount, ts))
+
+
+def contractor(name: str, due: Decimal, pending: int, ts: Strings) -> str:
+    if due <= 0 and pending == 0:
+        return ts["say_contractor_settled"].format(name=name)
+    return ts["say_contractor"].format(name=name, amount=money(max(due, Decimal(0)), ts),
+                                       pending=pending)  # fmt: skip
+
+
+def confirm(p: "PendingEvent", name: str, ts: Strings) -> str:
+    """Read-back for the confirm sheet, ending with "Is this correct?"."""
+    parts: list[str] = []
+    if p.kind == "material_received":
+        rate = money(p.rate or Decimal(0), ts)
+        parts.append(ts["say_received"].format(contractor=name, pieces=p.pieces, item=p.item,
+                                               rate=rate))  # fmt: skip
+    elif p.kind == "payment":
+        parts.append(ts["say_payment"].format(contractor=name, amount=money(p.amount or 0, ts)))
+        if p.deduction:
+            parts.append(ts["say_deduction"].format(amount=money(p.deduction, ts)))
+    else:
+        if p.pieces:
+            parts.append(ts["say_returned"].format(contractor=name, pieces=p.pieces))
+        if p.rejected_pieces:
+            parts.append(ts["say_rejected"].format(pieces=p.rejected_pieces))
+    parts.append(ts["say_is_correct"])
+    return " ".join(parts)
+
+
+def earnings(days: int, amount: Decimal, average: Decimal, ts: Strings) -> str:
+    return ts["say_earnings"].format(days=days, amount=money(amount, ts), avg=money(average, ts))
+
+
+def top_rejection(name: str, ratio: Decimal, ts: Strings) -> str:
+    return ts["say_top_rejection"].format(name=name, rate=format_percent(ratio))

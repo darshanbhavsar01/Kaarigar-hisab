@@ -14,7 +14,8 @@ Event types:
   "100 advance kaata" / "100 kaapya" means deduction_amount=100, deduction_reason="advance".
   amount is only the cash actually handed over.
 - query: a question ("kitne baaki", "kitna kamaya", "sabse zyada reject").
-  query_type: due | earnings_month | top_rejection.
+  query_type: due | earnings_month | top_rejection. If the question names a contractor
+  ("Rameshbhai ke kitne baaki?"), contractor_name MUST be set.
 - unknown: anything else.
 
 Rules:
@@ -56,7 +57,14 @@ Examples:
 {{"event_type":"material_received","contractor_name":"Rameshbhai","item":"Zari border",
 "pieces":150,"rate_per_piece":4,"missing_fields":[],"language_detected":"hi"}}
 "Rameshbhai ke kitne baaki hai?" ->
-{{"event_type":"query","query_type":"due","contractor_name":"Rameshbhai"}}
+{{"event_type":"query","query_type":"due","contractor_name":"Rameshbhai",
+"missing_fields":[],"language_detected":"hinglish"}}
+"Sethji pase ketla baaki chhe?" ->
+{{"event_type":"query","query_type":"due","contractor_name":"Sethji",
+"missing_fields":[],"language_detected":"gu"}}
+"Kul kitna baaki hai?" ->
+{{"event_type":"query","query_type":"due","contractor_name":null,
+"missing_fields":[],"language_detected":"hinglish"}}
 """
 
 

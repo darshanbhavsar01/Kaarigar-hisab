@@ -57,6 +57,8 @@ class AlertView:
     contractor_id: int
     contractor_name: str
     batch_id: int | None = None
+    speech: str = ""  # same alert in the speech language, for "Suno"
+    kind: str = ""  # RateCut | UnreturnedMaterial | HighRejection
 
 
 @dataclass(frozen=True)
@@ -93,6 +95,7 @@ class ContractorCard:
     rejection_rate: Decimal | None
     due: Decimal
     status: Status
+    speech: str = ""
 
 
 @dataclass(frozen=True)
@@ -120,6 +123,7 @@ class HomeView:
     contractors_with_due: int
     alerts: list[AlertView] = field(default_factory=list)
     recent: list[ActivityRow] = field(default_factory=list)
+    speech: str = ""
 
 
 @dataclass(frozen=True)
@@ -143,3 +147,4 @@ class ConfirmView:
     alerts: list[AlertView]
     deduction_question: bool
     edit_text: str
+    speech: str = ""

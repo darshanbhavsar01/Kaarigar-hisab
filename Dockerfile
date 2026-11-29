@@ -17,6 +17,7 @@ RUN useradd --create-home --uid 1000 appuser && mkdir -p /srv/data && chown appu
 USER appuser
 
 ENV APP_ENV=prod \
-    DATABASE_URL=sqlite:////srv/data/kaarigar.db
+    DATABASE_URL=sqlite:////srv/data/kaarigar.db \
+    TTS_CACHE_DIR=/tmp/tts_cache
 
 CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8080}"]

@@ -1,4 +1,4 @@
-{% from "partials/ui.html" import icon, alert_banner %}
+{% from "partials/ui.html" import icon, alert_banner, suno %}
 {# Confirm sheet: nothing is saved until "Haan, sahi hai". "Badlo" closes the sheet and
    puts her sentence back in the composer so she can correct it. #}
 {% set tones = {"success": "text-success", "warning": "text-warning", "danger": "text-danger"} %}
@@ -9,9 +9,13 @@
   <form hx-post="/compose/confirm" hx-target="#compose-result" hx-disabled-elt="find button"
         class="max-h-[90vh] w-full max-w-[480px] overflow-y-auto rounded-t-[20px] bg-surface p-5 pb-6 shadow-[0_-8px_32px_rgba(28,27,26,0.16)]">
     <input type="hidden" name="token" value="{{ c.token }}">
-    <div class="flex items-center gap-2 text-brand">
-      {{ icon(c.icon) }}
-      <h2 id="confirm-title" class="text-h2 font-semibold">{{ c.title }}</h2>
+    <div class="flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2 text-brand">
+        {{ icon(c.icon) }}
+        <h2 id="confirm-title" class="text-h2 font-semibold">{{ c.title }}</h2>
+      </div>
+      {# Read-back plays once when the sheet opens (she just tapped Send, so audio may play). #}
+      {{ suno(c.speech, t, autoplay=true) }}
     </div>
 
     <p class="mt-4 flex flex-wrap items-center gap-2 text-h1 font-semibold">
@@ -34,7 +38,7 @@
     </ul>
 
     {% if c.alerts %}
-    <ul class="mt-4 space-y-3">{% for alert in c.alerts %}<li>{{ alert_banner(alert) }}</li>{% endfor %}</ul>
+    <ul class="mt-4 space-y-3">{% for alert in c.alerts %}<li>{{ alert_banner(alert, t) }}</li>{% endfor %}</ul>
     {% endif %}
 
     {% if c.deduction_question %}

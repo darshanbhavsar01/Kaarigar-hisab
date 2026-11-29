@@ -23,6 +23,14 @@
   </button>
 </form>
 
+{% if worker.is_demo %}
+<form method="post" action="/settings/reset-demo" class="mt-4">
+  <button type="submit" class="min-h-12 w-full rounded-btn border border-border bg-surface text-label font-medium text-text">
+    {{ t.reset_demo }}
+  </button>
+</form>
+{% endif %}
+
 <form method="post" action="/settings/logout" class="mt-4">
   <button type="submit" class="min-h-12 w-full rounded-btn border border-border bg-surface text-label font-medium text-text">
     {{ t.switch_user }}

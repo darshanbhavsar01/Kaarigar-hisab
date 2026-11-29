@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "partials/ui.html" import icon, status_pill, due_amount, alert_banner %}
+{% from "partials/ui.html" import icon, status_pill, due_amount, alert_banner, suno %}
 {% block title %}{{ d.card.name }} · {{ t.app_name }}{% endblock %}
 {% block bottom_pad %}pb-64{% endblock %}
 {% block content %}
@@ -12,23 +12,28 @@
     <h1 class="text-h1 font-semibold">{{ d.card.name }}</h1>
     {{ status_pill(d.card.status, t) }}
   </div>
-  <p class="mt-4 text-label font-medium text-text-muted">{{ t.due }}</p>
-  <p>{{ due_amount(d.summary.due, d.card.status, t, "text-display") }}</p>
+  <div class="mt-4 flex items-end justify-between gap-3">
+    <div>
+      <p class="text-label font-medium text-text-muted">{{ t.due }}</p>
+      <p>{{ due_amount(d.summary.due, d.card.status, t, "text-display") }}</p>
+    </div>
+    {{ suno(d.card.speech, t) }}
+  </div>
   <dl class="mt-4 grid grid-cols-2 gap-x-3 gap-y-4 border-t border-border pt-4">
     <div><dt class="text-caption text-text-muted">{{ t.earned }}</dt><dd class="num text-h2 font-semibold">{{ d.summary.earned | inr }}</dd></div>
     <div><dt class="text-caption text-text-muted">{{ t.paid }}</dt><dd class="num text-h2 font-semibold">{{ d.summary.paid | inr }}</dd></div>
     <div><dt class="text-caption text-text-muted">{{ t.pending }}</dt><dd class="num text-h2 font-semibold">{{ d.summary.pending }}</dd></div>
     <div><dt class="text-caption text-text-muted">{{ t.rejection }}</dt><dd class="num text-h2 font-semibold">{{ d.summary.rejection_rate | pct }}</dd></div>
   </dl>
-  <button type="button" disabled title="{{ t.coming_soon }}"
-          class="mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-btn bg-brand text-label font-semibold text-white disabled:opacity-60">
+  <a href="/share/{{ d.card.id }}"
+     class="mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-btn bg-brand text-label font-semibold text-white">
     {{ icon("share-2", "size-5") }}{{ t.share_statement }}
-  </button>
+  </a>
 </header>
 
 {% if d.alerts %}
 <ul class="mt-4 space-y-3">
-  {% for alert in d.alerts %}<li>{{ alert_banner(alert) }}</li>{% endfor %}
+  {% for alert in d.alerts %}<li>{{ alert_banner(alert, t) }}</li>{% endfor %}
 </ul>
 {% endif %}
 

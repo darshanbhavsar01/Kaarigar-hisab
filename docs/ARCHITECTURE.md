@@ -6,7 +6,8 @@
 - Tailwind CSS via the **standalone CLI binary** (no Node/npm): `tailwindcss -i app/static/css/input.css -o app/static/css/app.css --minify`. Commit the built CSS.
 - SQLite + SQLModel; Litestream optional for backup (see DEPLOYMENT.md)
 - Gemini via `google-genai` with Pydantic `response_schema` (text + vision)
-- Google Cloud Text-to-Speech (`gu-IN`, `hi-IN`), MP3 cached by text hash
+- Speech: Gemini TTS models on the AI Studio keys (WAV), Google Cloud Text-to-Speech
+  (`gu-IN`, `hi-IN`) when billing is on; cached by text hash
 - pytest, ruff; Docker; Cloud Run
 
 ## Folder layout
@@ -26,12 +27,15 @@ app/
     llm.py                # failover chain: keys x models, cooldown on 429, total budget
     extract.py            # LLM chain -> ParsedEvent; clarify questions
     prompts.py            # system prompt + few-shot examples (gu/hi/hinglish)
-    tts.py                # Cloud TTS with cache
+    tts.py                # Gemini TTS / Cloud TTS failover, WAV, memory + disk cache
   services/
     ledger_view.py        # DB rows -> ledger inputs -> view models (no maths in routes)
     compose.py            # ParsedEvent -> Ask | Ready(PendingEvent) | Notice
     confirm_view.py       # PendingEvent -> confirm sheet rows + alerts it would trigger
     tokens.py             # signed, expiring draft / pending tokens (itsdangerous)
+    speech.py             # spoken sentences from ledger numbers (read-back, Suno)
+    queries.py            # answers to due / earnings / top-rejection questions
+    earnings.py           # rolling 7/30-day earnings + fair-wage comparison
     events.py             # apply confirmed ParsedEvent to DB (batch matching FIFO)
     statements.py         # WhatsApp text builder (polite templates)
   i18n/{en,hi,gu,hinglish}.py  # all UI strings + month names; numbers.py formats ₹ and %
@@ -116,7 +120,7 @@ always validated by the same Pydantic schema, whichever provider answered.
 3. `POST /compose/confirm` (token, deduction_agreed) -> `services.events.apply`
    (re-checks every guard; a double tap cannot save twice) -> `HX-Redirect` to the same
    page with `?saved=1`, which shows the toast and fresh numbers.
-4. `GET /tts?key=...` -> cached MP3.
+4. `GET /tts?key=...` (signed text + language) -> cached WAV.
 5. `GET /contractors/{id}` -> detail; `GET /share/{contractor_id}` -> statement preview +
    `wa.me` link.
 

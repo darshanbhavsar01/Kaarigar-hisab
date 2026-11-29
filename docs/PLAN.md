@@ -17,8 +17,8 @@ still have a working demo.
 | 1 | Ledger engine + alerts, 100% tested | Done |
 | 2 | Data model, demo seed, read-only screens | Done |
 | 3 | Voice compose: extract, ask-back, confirm, save | Done |
-| 4 | Suno (TTS) and WhatsApp statement | Todo |
-| 5 | P0.5 polish: earnings, fair-wage meter, alert banners, quality bar | Todo |
+| 4 | Suno (TTS) and WhatsApp statement | Done |
+| 5 | P0.5 polish: earnings, fair-wage meter, alert banners, quality bar | Done (live-URL rehearsal waits for deploy) |
 | 6 | P1 stretch: language toggle, PIN, dictionary CSV | Todo |
 | 7 | P2 for finale: parchi audit, income PDF, organiser view, persistence | Todo |
 
@@ -136,6 +136,28 @@ As built:
 - Queries: "kitne baaki hai" (due) and "is mahine kitna kamaya" (month earnings) answer
   on screen and by voice.
 
+As built:
+- Speech uses **Gemini TTS** models on the AI Studio keys (Cloud TTS needs GCP billing,
+  which is off). Order: secondary key first (spreads quota away from text extraction),
+  models `gemini-3.8-flash-lite-tts`, `gemini-3.1-flash-tts-preview`,
+  `gemini-2.5-flash-preview-tts`; Cloud TTS goes first when `CLOUD_TTS_ENABLED=true`.
+  Output is WAV (Gemini returns PCM/WAV; no ffmpeg needed). ~3 s first play, cached by
+  text hash in memory + `TTS_CACHE_DIR` (`/tmp/tts_cache` on Cloud Run).
+- `/tts?key=` carries a signed `[text, lang]`, so audio works on any instance and the
+  text cannot be swapped. No startup pre-generation (it would burn free-tier quota);
+  the cache fills on first play.
+- Hinglish is spoken from the Devanagari (`hi`) strings; every table has a hidden
+  `_lang` key so services can find the speech strings (`speech_strings(t)`).
+- `services/speech.py` builds every spoken sentence from ledger numbers ("640 रुपये",
+  "2 रुपये 50 पैसे"). The confirm sheet and question answers auto-play once.
+- Questions (`services/queries.py`): due (one contractor or total, with its top two
+  insights), earnings (last 30 days + fair wage), top rejection. If the model leaves
+  `contractor_name` empty, a name she actually said is found in the sentence.
+- Statement (`services/statements.py`): gu/hi/hinglish, batches with taken/returned/
+  rejected/pending and rate, payments, totals, balance. Agreed deductions shown;
+  disputed ones are not mentioned. `/share/{id}` previews it as a WhatsApp bubble with a
+  language toggle and a `wa.me` link (phone number if known, else WhatsApp asks).
+
 ## Phase 5: P0.5 polish and demo hardening
 
 - Earnings screen: week/month toggle, total, daily average, fair-wage meter.
@@ -143,6 +165,22 @@ As built:
 - Quality bar from DESIGN.md section 7: 360px Gujarati with no overflow, 48px tap targets,
   Lighthouse accessibility >= 95, CSS < 50 KB, no layout shift on swaps.
 - Rehearse the 90-second demo (PRODUCT.md section 8) on the live URL.
+
+As built:
+- Earnings: rolling 7 / 30 days (not calendar months), total, working days, daily
+  average, fair-wage meter (amber below the benchmark), plain sentence + benchmark note,
+  per-contractor breakdown. Suno reads it out.
+- Every card with numbers has Suno: Home total, contractor cards, contractor detail,
+  alert banners, confirm sheet, question answers, earnings.
+- Alerts name their batch ("Aari embroidery (21 Nov): ..."). Home and answers show at
+  most two: red first, one per topic (rejections vs rate) before repeats.
+- Settings -> "Demo dobara shuru karo" resets the demo ledger (demo worker only).
+- Quality bar, checked in Edge at 360px in Gujarati: axe-core WCAG A/AA violations: 0
+  on every screen incl. confirm sheet and answer card; no horizontal scroll; tap targets
+  >= 48px; CSS 20 KB. Lighthouse itself was not run (no Node); axe is the engine
+  Lighthouse's accessibility score uses.
+- Demo rehearsed end to end in the browser: see `docs/DEMO.md` for the exact script,
+  numbers and timings. Re-run on the live URL once deployed.
 
 ## Phase 6: P1 stretch (only if Phase 5 is done)
 
@@ -191,10 +229,13 @@ statement, offline draft queue, Litestream backup of SQLite to GCS.
 11. **Event date is today.** "Kal" (yesterday) is not handled yet.
 12. **Questions** ("kitne baaki?") get a "coming soon" notice until Phase 4.
 
-Open question for Phase 5 (demo script): the seed already contains batch 1, so doing
-demo steps 2-3 live adds a 4th batch and the spoken total becomes ₹1,180, not ₹640.
-Options: say ₹1,180 on stage, or add a "Reset demo" button and a stage seed. Decide
-before rehearsal.
+13. **Demo total.** The seed keeps PRODUCT.md's numbers (₹640, ₹268/day). The live steps
+    add a batch, so the spoken answer is ₹1,180 ("₹640 + today's ₹540"). A "Reset demo"
+    button restores ₹640 before each run. A special stage seed was rejected: it would
+    lose either the rate-cut alert or the ₹268/day figure.
+14. **Speech provider.** Gemini TTS until billing is on; WAV instead of MP3.
+15. **Earnings windows** are rolling 7 / 30 days, so "is mahine kitna kamaya" answers
+    for the last 30 days.
 
 ## Working together
 

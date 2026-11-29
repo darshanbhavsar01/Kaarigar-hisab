@@ -8,9 +8,18 @@ Sethji's clean agarbatti batch is over a month old so it stays out of that figur
 import datetime as dt
 from decimal import Decimal as D
 
-from sqlmodel import Session, select
+from sqlmodel import Session, col, delete, select
 
-from app.models import Batch, Contractor, Payment, Rejection, ReturnEntry, WorkDay, Worker
+from app.models import (
+    Batch,
+    Contractor,
+    Payment,
+    Rejection,
+    ReturnEntry,
+    VoiceLog,
+    WorkDay,
+    Worker,
+)
 
 DEMO_NAME = "Sunita ben"
 
@@ -100,3 +109,24 @@ def _seed_sethji(session: Session, worker_id: int, today: dt.date) -> None:
         Payment(contractor_id=sethji.id, amount=D("500"), date=paid),
         *(WorkDay(worker_id=worker_id, date=day) for day in (given, back, paid)),
     )
+
+
+def reset_demo(session: Session, today: dt.date | None = None) -> Worker:
+    """Wipe the demo worker's ledger (rehearsals add entries) and seed it again."""
+    for worker in session.exec(select(Worker).where(Worker.is_demo)).all():
+        contractor_ids = list(
+            session.exec(select(Contractor.id).where(Contractor.worker_id == worker.id))
+        )
+        batch_ids = list(
+            session.exec(select(Batch.id).where(col(Batch.contractor_id).in_(contractor_ids)))
+        )
+        session.exec(delete(ReturnEntry).where(col(ReturnEntry.batch_id).in_(batch_ids)))
+        session.exec(delete(Rejection).where(col(Rejection.batch_id).in_(batch_ids)))
+        session.exec(delete(Batch).where(col(Batch.id).in_(batch_ids)))
+        session.exec(delete(Payment).where(col(Payment.contractor_id).in_(contractor_ids)))
+        session.exec(delete(Contractor).where(col(Contractor.id).in_(contractor_ids)))
+        session.exec(delete(WorkDay).where(WorkDay.worker_id == worker.id))
+        session.exec(delete(VoiceLog).where(VoiceLog.worker_id == worker.id))
+        session.delete(worker)
+    session.commit()
+    return seed_demo(session, today)

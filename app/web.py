@@ -11,7 +11,7 @@ from itsdangerous import BadSignature, URLSafeSerializer
 
 from app.config import get_settings
 from app.db import DbSession
-from app.i18n import HTML_LANG, format_date, get_strings
+from app.i18n import HTML_LANG, format_date, get_strings, speech_lang
 from app.i18n.numbers import format_inr, format_percent
 from app.models import Worker
 
@@ -26,6 +26,23 @@ def _pct(ratio: Decimal | None) -> str:
 
 
 templates.env.filters["pct"] = _pct
+
+
+def tts_key(text: str, lang: str) -> str:
+    """Signed key for /tts so the audio URL carries its own text (works on any instance)."""
+    return URLSafeSerializer(get_settings().secret_key, salt="tts").dumps([text, lang])
+
+
+def read_tts_key(key: str) -> tuple[str, str] | None:
+    try:
+        text, lang = URLSafeSerializer(get_settings().secret_key, salt="tts").loads(key)
+    except (BadSignature, ValueError, TypeError):
+        return None
+    return str(text), str(lang)
+
+
+templates.env.globals["tts_key"] = tts_key
+templates.env.globals["speech_lang"] = speech_lang
 
 COOKIE = "kh_worker"
 ONE_YEAR = 365 * 24 * 3600

@@ -9,7 +9,7 @@ Target: near-zero monthly cost at demo scale, while staying reliable during judg
 | Container images | **Artifact Registry** (asia-south1) | Cleanup policy: keep last 3 images |
 | Build | Cloud Build from source (`gcloud run deploy --source .`) | Free daily build minutes cover this |
 | LLM | **Two Gemini API keys** (Google AI Studio) on Flash models, **Groq** as last fallback | Free tiers; failover on quota (see ARCHITECTURE.md); temperature 0; short prompts |
-| TTS | **Cloud Text-to-Speech** (gu-IN, hi-IN) | Cache MP3 by text hash in memory + `/tmp`; seed phrases pre-generated; check free-tier quota for the chosen voice type |
+| TTS | **Gemini TTS** on the AI Studio keys now; **Cloud Text-to-Speech** (gu-IN, hi-IN) once billing is on (`CLOUD_TTS_ENABLED=true`) | WAV cached by text hash in memory + `/tmp/tts_cache`; generated on first play, not at startup, to save free-tier quota |
 | Secrets | Cloud Run env vars from **Secret Manager** | One secret per key |
 | Database | SQLite inside the container | See persistence below |
 | Budget | **Billing budget alert** at a small amount (e.g. ₹500) | Email alerts at 50/90/100% |

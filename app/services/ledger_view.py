@@ -10,7 +10,7 @@ from decimal import Decimal
 
 from sqlmodel import Session, col, select
 
-from app.i18n import Strings
+from app.i18n import Strings, format_date, speech_strings
 from app.i18n.numbers import format_inr, format_percent
 from app.ledger import alerts as al
 from app.ledger import engine as le
@@ -25,6 +25,7 @@ from app.schemas import (
     PaymentRow,
     Status,
 )
+from app.services import speech
 
 
 @dataclass
@@ -83,7 +84,14 @@ def load_ledgers(session: Session, worker_id: int) -> list[ContractorLedger]:
     return list(ledgers.values())
 
 
+def batch_labels(ledger: ContractorLedger, t: Strings) -> dict[int, str]:
+    """'Aari embroidery (21 Nov)' per batch id, so alerts about two batches of the same
+    item read differently."""
+    return {b.id or 0: f"{b.item} ({format_date(b.date, t['_lang'])})" for b in ledger.batches}
+
+
 def alert_text(alert: al.Alert, t: Strings, items: dict[int, str]) -> str:
+    """`items` maps batch id -> batch label (see batch_labels)."""
     match alert:
         case al.RateCut():
             return t["alert_rate_cut"].format(
@@ -92,7 +100,7 @@ def alert_text(alert: al.Alert, t: Strings, items: dict[int, str]) -> str:
                 new=format_inr(alert.new_rate, always_paise=True),
             )
         case al.UnreturnedMaterial():
-            return t["alert_unreturned"].format(pieces=alert.pieces)
+            return t["alert_unreturned"].format(pieces=alert.pieces, item=items[alert.batch_id])
         case al.HighRejection(batch_id=None):
             return t["alert_high_rejection_all"].format(rate=format_percent(alert.ratio))
         case al.HighRejection():
@@ -102,11 +110,19 @@ def alert_text(alert: al.Alert, t: Strings, items: dict[int, str]) -> str:
             )
 
 
-def _alerts(ledger: ContractorLedger, t: Strings) -> list[AlertView]:
-    items = {b.id or 0: b.item for b in ledger.batches}
-    name = ledger.contractor.name
+def alert_views(ledger: ContractorLedger, t: Strings) -> list[AlertView]:
+    name, ts = ledger.contractor.name, speech_strings(t)
+    items, spoken_items = batch_labels(ledger, t), batch_labels(ledger, ts)
     return [
-        AlertView(a.severity.value, alert_text(a, t, items), ledger.id, name, a.batch_id)
+        AlertView(
+            a.severity.value,
+            alert_text(a, t, items),
+            ledger.id,
+            name,
+            a.batch_id,
+            speech=alert_text(a, ts, spoken_items),
+            kind=type(a).__name__,
+        )
         for a in al.contractor_alerts(ledger.id, ledger.batch_inputs())
     ]
 
@@ -127,7 +143,10 @@ def contractor_card(ledger: ContractorLedger, t: Strings) -> ContractorCard:
         pending=summary.pending,
         rejection_rate=summary.rejection_rate,
         due=summary.due,
-        status=_status(summary, _alerts(ledger, t)),
+        status=_status(summary, alert_views(ledger, t)),
+        speech=speech.contractor(
+            ledger.contractor.name, summary.due, summary.pending, speech_strings(t)
+        ),
     )
 
 
@@ -177,7 +196,7 @@ def contractor_detail(
     return ContractorDetail(
         card=contractor_card(ledger, t),
         summary=le.summarize(ledger.batch_inputs(), ledger.payment_inputs()),
-        alerts=_alerts(ledger, t),
+        alerts=alert_views(ledger, t),
         batches=_batch_rows(ledger),
         payments=payments,
     )
@@ -204,29 +223,38 @@ def _activity(ledger: ContractorLedger, t: Strings) -> list[tuple[tuple, Activit
     return rows
 
 
-def _one_per_batch(alerts: list[AlertView]) -> list[AlertView]:
-    """Home has room for two alerts: red first, and only one per batch so a rate cut
-    on another batch is not crowded out by two flags about the same rejection."""
-    seen: set[tuple[int, int | None]] = set()
-    kept = []
-    for a in sorted(alerts, key=lambda a: a.severity != al.Severity.DANGER.value):
-        key = (a.contractor_id, a.batch_id)
-        if a.batch_id is None or key not in seen:
-            seen.add(key)
-            kept.append(a)
-    return kept
+def top_alerts(alerts: list[AlertView], limit: int = 2) -> list[AlertView]:
+    """The few alerts worth showing first: red before amber, and new kinds about new
+    batches before repeats, so flags about one rejection never crowd out a rate cut."""
+    ordered = sorted(alerts, key=lambda a: a.severity != al.Severity.DANGER.value)
+    picked: list[AlertView] = []
+    seen_kinds: set[str] = set()
+    seen_batches: set[tuple[int, int]] = set()
+    for a in ordered:
+        batch = (a.contractor_id, a.batch_id) if a.batch_id is not None else None
+        # Unreturned material and high rejection are one topic: rejections.
+        topic = "rate" if a.kind == "RateCut" else "rejection"
+        if topic not in seen_kinds and batch not in seen_batches:
+            seen_kinds.add(topic)
+            if batch:
+                seen_batches.add(batch)
+            picked.append(a)
+    picked += [a for a in ordered if a not in picked]
+    return sorted(picked[:limit], key=lambda a: a.severity != al.Severity.DANGER.value)
 
 
 def home_view(session: Session, worker_id: int, worker_name: str, t: Strings) -> HomeView:
     ledgers = load_ledgers(session, worker_id)
     cards = [contractor_card(x, t) for x in ledgers]
-    alerts = _one_per_batch([a for x in ledgers for a in _alerts(x, t)])
+    alerts = top_alerts([a for x in ledgers for a in alert_views(x, t)])
     activity = [pair for x in ledgers for pair in _activity(x, t)]
     activity.sort(key=lambda pair: pair[0], reverse=True)
+    total_due = sum((c.due for c in cards if c.due > 0), Decimal("0"))
     return HomeView(
         worker_name=worker_name,
-        total_due=sum((c.due for c in cards if c.due > 0), Decimal("0")),
+        total_due=total_due,
         contractors_with_due=sum(1 for c in cards if c.due > 0),
         alerts=alerts[:2],
         recent=[row for _, row in activity[:5]],
+        speech=speech.total_due(total_due, speech_strings(t)),
     )

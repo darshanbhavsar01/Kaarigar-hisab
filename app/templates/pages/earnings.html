@@ -1,7 +1,65 @@
 {% extends "base.html" %}
+{% from "partials/ui.html" import icon, suno %}
 {% block content %}
 <header class="pt-8">
   <h1 class="text-h1 font-semibold">{{ t.earnings_title }}</h1>
 </header>
-<p class="mt-6 rounded-card border border-border bg-surface p-5 text-body text-text-muted">{{ t.coming_soon }}</p>
+
+<nav class="mt-4 grid grid-cols-2 gap-1 rounded-btn bg-border/60 p-1" aria-label="{{ t.earnings_title }}">
+  {% for key, label in (("week", t.period_week), ("month", t.period_month)) %}
+  <a href="/earnings?period={{ key }}" {% if e.period == key %}aria-current="page"{% endif %}
+     class="flex min-h-12 items-center justify-center rounded-[10px] text-label font-semibold {{ 'bg-surface text-text shadow-sm' if e.period == key else 'text-text-muted' }}">
+    {{ label }}
+  </a>
+  {% endfor %}
+</nav>
+
+<section class="mt-4 rounded-card border border-border bg-surface p-5" aria-labelledby="earned-label">
+  <div class="flex items-start justify-between gap-3">
+    <div>
+      <p id="earned-label" class="text-label font-medium text-text-muted">{{ t.earned_in_period.format(days=e.days) }}</p>
+      <p class="num mt-1 text-display">{{ e.total | inr }}</p>
+      <p class="text-label text-text-muted">{{ t.working_days.format(n=e.working_days) }}</p>
+    </div>
+    {{ suno(e.speech, t) }}
+  </div>
+  <div class="mt-4 border-t border-border pt-4">
+    <p class="text-caption text-text-muted">{{ t.daily_average }}</p>
+    <p class="num text-h1 font-semibold">{{ e.average | inr }}</p>
+  </div>
+</section>
+
+{% if e.fair %}
+<section class="mt-4 rounded-card border border-border bg-surface p-5" aria-labelledby="fair-title">
+  <h2 id="fair-title" class="text-h2 font-semibold">{{ t.fair_wage_title }}</h2>
+  {# Meter: her daily average as a share of the benchmark (full bar = benchmark). #}
+  <div class="mt-4" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ e.meter_pct }}" aria-label="{{ t.daily_average }}">
+    <div class="h-3 overflow-hidden rounded-full bg-border">
+      <div class="h-full rounded-full {{ 'bg-success' if e.meter_pct >= 100 else 'bg-warning' }}" style="width: {{ e.meter_pct }}%"></div>
+    </div>
+    <div class="mt-1 flex justify-between text-caption text-text-muted">
+      <span class="num">{{ e.average | inr }}</span>
+      <span class="num">{{ e.fair.benchmark.daily | inr(always_paise=True) }}</span>
+    </div>
+  </div>
+  <p class="mt-3 text-body">{{ e.sentence }}</p>
+  <p class="mt-2 text-caption text-text-muted">{{ e.note }}</p>
+</section>
+{% endif %}
+
+<section class="mt-6" aria-labelledby="by-contractor">
+  <h2 id="by-contractor" class="text-h2 font-semibold">{{ t.by_contractor }}</h2>
+  {% if e.by_contractor %}
+  <ul class="mt-3 divide-y divide-border rounded-card border border-border bg-surface">
+    {% for name, amount in e.by_contractor %}
+    <li class="flex min-h-14 items-center justify-between px-4 py-3">
+      <span class="text-body">{{ name }}</span>
+      <span class="num text-body font-semibold">{{ amount | inr }}</span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="mt-3 text-body text-text-muted">{{ t.no_earnings }}</p>
+  {% endif %}
+</section>
 {% endblock %}

@@ -282,7 +282,7 @@ def test_payment_without_amount_offers_due_chip(demo_client, voice) -> None:
     ("event", "expected"),
     [
         ({"event_type": "unknown"}, "Samajh nahi aaya"),
-        ({"event_type": "query", "query_type": "due"}, "Sawaal ka jawab jaldi aayega"),
+        ({"event_type": "query", "query_type": "due"}, "Kul baaki"),
     ],
 )
 def test_unknown_and_query_give_notices(demo_client, voice, event, expected) -> None:
