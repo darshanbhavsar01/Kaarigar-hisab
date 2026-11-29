@@ -6,6 +6,8 @@ so the failover chain in `llm.py` can decide what to do without knowing any SDK.
 
 import json
 import re
+from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import TimeoutError as FutureTimeout
 from dataclasses import dataclass
 
 import httpx
@@ -16,6 +18,7 @@ from pydantic import BaseModel
 
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 Image = tuple[bytes, str]  # (data, mime type), e.g. a parchi photo
+_POOL = ThreadPoolExecutor(max_workers=8, thread_name_prefix="gemini")
 
 
 class ProviderError(Exception):
@@ -57,13 +60,18 @@ class GeminiProvider:
             response_schema=schema,
             thinking_config=_thinking_for(self.model),
         )
+        contents: list = [user]
+        if image is not None:
+            contents.insert(0, types.Part.from_bytes(data=image[0], mime_type=image[1]))
+        call = _POOL.submit(
+            client.models.generate_content, model=self.model, contents=contents, config=config
+        )
         try:
-            contents: list = [user]
-            if image is not None:
-                contents.insert(0, types.Part.from_bytes(data=image[0], mime_type=image[1]))
-            response = client.models.generate_content(
-                model=self.model, contents=contents, config=config
-            )
+            # Gemini won't accept a deadline under 10 s, so we stop waiting ourselves; a
+            # stalled model then fails over after timeout_s (the thread finishes on its own).
+            response = call.result(timeout=self.timeout_s)
+        except FutureTimeout as exc:
+            raise ProviderError(f"no answer in {self.timeout_s:.0f} s") from exc
         except genai_errors.APIError as exc:
             raise _classify(exc.code, str(exc)) from exc
         except Exception as exc:  # timeouts and connection errors
@@ -74,7 +82,7 @@ class GeminiProvider:
 
 
 def _thinking_for(model: str) -> types.ThinkingConfig:
-    # Extraction is simple; minimal thinking keeps latency inside the 8 s budget.
+    # Extraction is simple; minimal thinking keeps latency inside the per-call timeout.
     if model.startswith("gemini-2.5"):
         return types.ThinkingConfig(thinking_budget=0)
     return types.ThinkingConfig(thinking_level="low")

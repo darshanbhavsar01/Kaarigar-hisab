@@ -49,7 +49,8 @@ class Settings(BaseSettings):
     gemini_models: str = "gemini-2.5-flash,gemini-3-flash-preview,gemini-3.1-flash-lite"
     groq_api_key: str = ""
     groq_model: str = "openai/gpt-oss-120b"
-    llm_timeout_s: float = 8.0
+    # Healthy Flash answers take 1.5-3 s; a model that is slower is usually stuck.
+    llm_timeout_s: float = 6.0
     # Caps total wait across failovers so she never stares at a spinner too long.
     llm_total_budget_s: float = 20.0
     llm_cooldown_s: float = 60.0

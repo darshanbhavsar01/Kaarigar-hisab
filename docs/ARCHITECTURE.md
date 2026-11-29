@@ -114,8 +114,9 @@ Every extraction goes through one chain, tried in order:
 
 A 429 puts that key+model on cooldown for Gemini's own retry delay (60 s to 1 h).
 Timeouts and 5xx also rest it for 60 s (seen live: one model hanging 10 s per request).
-Invalid JSON just fails over. Each call has its own timeout (8 s; Gemini enforces a
-10 s minimum) and the whole chain stops after `LLM_TOTAL_BUDGET_S` (20 s). Output is
+Invalid JSON just fails over. Each call has its own timeout (`LLM_TIMEOUT_S`, 6 s,
+enforced on our side with a worker thread because Gemini rejects server deadlines under
+10 s) and the whole chain stops after `LLM_TOTAL_BUDGET_S` (20 s). Output is
 always validated by the same Pydantic schema, whichever provider answered.
 
 ## Request flow (HTMX)

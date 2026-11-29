@@ -152,3 +152,24 @@ def test_classify_reads_gemini_retry_delay() -> None:
     assert isinstance(err, QuotaError) and err.retry_after_s == 78540
     assert _classify(429, "slow down").retry_after_s is None
     assert not isinstance(_classify(500, "boom"), QuotaError)
+
+
+def test_gemini_stops_waiting_after_its_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
+    import time
+
+    from app.ai import providers
+
+    class SlowModels:
+        def generate_content(self, **kwargs: object) -> None:
+            time.sleep(1)
+
+    class SlowClient:
+        def __init__(self, **kwargs: object) -> None:
+            self.models = SlowModels()
+
+    monkeypatch.setattr(providers.genai, "Client", SlowClient)
+    slow = providers.GeminiProvider("k", "gemini-2.5-flash", 0.05, "primary")
+    started = time.monotonic()
+    with pytest.raises(ProviderError, match="no answer"):
+        slow.generate("s", "u", Out)
+    assert time.monotonic() - started < 0.5
