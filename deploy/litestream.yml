@@ -1,0 +1,8 @@
+# Litestream: continuous SQLite backup to Cloud Storage (see docs/DEPLOYMENT.md).
+dbs:
+  - path: /srv/data/kaarigar.db
+    replicas:
+      - type: gcs
+        bucket: ${LITESTREAM_BUCKET}
+        path: kaarigar.db
+        sync-interval: 1s

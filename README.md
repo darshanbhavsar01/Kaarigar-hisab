@@ -6,7 +6,7 @@ sentence per event; the app keeps a per-contractor ledger, computes dues with
 deterministic code, flags quiet rate cuts and unreturned rejections, reads everything
 back in Gujarati or Hindi, and produces a polite WhatsApp statement.
 
-Live: _URL added after first deploy_
+Live: https://kaarigar-hisaab-481725276131.asia-south1.run.app
 
 ## Docs
 

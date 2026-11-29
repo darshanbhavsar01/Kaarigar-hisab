@@ -63,6 +63,9 @@ class Settings(BaseSettings):
     cloud_tts_enabled: bool = False
     tts_cache_dir: str = "tts_cache"
 
+    # Organiser view is off unless an access code is configured.
+    organiser_code: str = ""
+
     @property
     def gemini_model_list(self) -> list[str]:
         return [m.strip() for m in self.gemini_models.split(",") if m.strip()]

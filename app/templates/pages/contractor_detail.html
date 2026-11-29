@@ -29,6 +29,10 @@
      class="mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-btn bg-brand text-label font-semibold text-white">
     {{ icon("share-2", "size-5") }}{{ t.share_statement }}
   </a>
+  <a href="/share/{{ d.card.id }}?to=organiser"
+     class="mt-3 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-btn border border-border text-label font-medium text-text">
+    {{ icon("users", "size-5") }}{{ t.share_to_organiser }}
+  </a>
 </header>
 
 {% if d.alerts %}

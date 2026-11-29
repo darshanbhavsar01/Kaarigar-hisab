@@ -47,6 +47,11 @@
 </section>
 {% endif %}
 
+<a href="/earnings/pramaan.pdf" download
+   class="mt-4 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-btn border border-brand bg-surface text-label font-semibold text-brand">
+  {{ icon("file-text", "size-5") }}{{ t.pramaan_download }}
+</a>
+
 <section class="mt-6" aria-labelledby="by-contractor">
   <h2 id="by-contractor" class="text-h2 font-semibold">{{ t.by_contractor }}</h2>
   {% if e.by_contractor %}

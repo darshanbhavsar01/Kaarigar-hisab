@@ -12,15 +12,15 @@ still have a working demo.
 
 | Phase | Scope | Status |
 | --- | --- | --- |
-| 0 | Skeleton, tooling, `/healthz`, Cloud Run | Code done; first deploy pending billing |
+| 0 | Skeleton, tooling, `/health`, Cloud Run | Done (deployed) |
 | 0.5 | LLM failover chain (2 Gemini keys x 3 models, then Groq) | Done |
 | 1 | Ledger engine + alerts, 100% tested | Done |
 | 2 | Data model, demo seed, read-only screens | Done |
 | 3 | Voice compose: extract, ask-back, confirm, save | Done |
 | 4 | Suno (TTS) and WhatsApp statement | Done |
-| 5 | P0.5 polish: earnings, fair-wage meter, alert banners, quality bar | Done (live-URL rehearsal waits for deploy) |
+| 5 | P0.5 polish: earnings, fair-wage meter, alert banners, quality bar | Done |
 | 6 | P1 stretch: language toggle, PIN, dictionary CSV | Done |
-| 7 | P2 for finale: parchi audit, income PDF, organiser view, persistence | Todo |
+| 7 | P2 for finale: parchi audit, income PDF, organiser view, persistence | Done (deployed) |
 
 Update the Status column in the same commit that finishes a phase.
 
@@ -213,6 +213,41 @@ As built:
 Parchi (chit) photo audit with Gemini Vision, "Aamdani Pramaan" monthly income PDF,
 organiser anonymised rate dashboard, private send-to-organiser share, UPI line in the
 statement, offline draft queue, Litestream backup of SQLite to GCS.
+
+As built:
+- **Parchi audit** (`/parchi`, `ai/vision.py`, `services/parchi.py`): photo (camera on
+  phones) -> Gemini vision transcribes lines only (Groq has no vision, so the chain
+  skips it for images) -> Python compares each line with her batches: same item, prefer
+  the batch whose given/returned pieces match, then rate and pieces. Shows "N fark mile"
+  with per-line notes and both totals. The photo is never stored; the parsed JSON goes
+  to `VoiceLog` (event_type `parchi`). Verified live: a chit saying Aari 200 x 2.50
+  against her 3.00 record is flagged.
+- **Aamdani Pramaan** (`/earnings/pramaan.pdf`, `services/pramaan.py`): last-30-day
+  income PDF (fpdf2 + HarfBuzz shaping, Noto fonts in `app/assets/fonts`), labels in
+  English + her language, per-contractor table, honest note (self-recorded, confirmed
+  at the time, not verified by contractors). Each PDF gets a code stored in
+  `IncomeProof`; public `/verify/{code}` shows first name, area, period and total.
+- **Organiser view** (`/organiser`, `services/organiser.py`): off unless `ORGANISER_CODE`
+  is set; code login sets a signed cookie. Counts only workers who opted in (Settings ->
+  Sanstha, off by default), names no worker, hides any item/contractor group with fewer
+  than 3 workers. Shows rate min/median/max per item and, per contractor, rejection %,
+  how many saw a rate cut and how many did not get rejected material back. Four
+  anonymous sample workers (`is_sample`) are seeded so the demo has a cluster.
+- **Private note to organiser** (`/share/{id}?to=organiser`): totals plus rejection %,
+  disputed deductions and every alert, which the polite contractor statement omits.
+- **UPI line**: Settings -> UPI ID; the statement adds "UPI se bhejein: ..." when due.
+- **Offline draft queue** (composer): a send that fails for lack of network keeps the
+  sentence in this phone's localStorage; a "N baaki · Bhejo" chip resends it later.
+  It still goes through the confirm sheet. (Works while the page is open; no service
+  worker.)
+- **Litestream** (`deploy/run.sh`, `deploy/litestream.yml`): with `LITESTREAM_BUCKET`
+  set, SQLite is restored from GCS on start and streamed back every second.
+- **Migrations**: `db.add_missing_columns()` adds new nullable/defaulted columns to
+  existing SQLite files on startup (create_all never alters tables).
+- **Health path** is `/health`: the Cloud Run front end answers `/healthz` itself.
+- Checked in Edge at 360px: axe violations 0 on home, parchi result, settings, private
+  note, verify, organiser; offline -> online resend works.
+- Live URL: https://kaarigar-hisaab-481725276131.asia-south1.run.app
 
 ---
 

@@ -22,16 +22,40 @@ from app.models import (
 )
 
 DEMO_NAME = "Sunita ben"
+DEMO_AREA = "Ahmedabad"
+
+# Anonymous sample workers in the same cluster, so the organiser view (which hides any
+# group under 3 workers) has something to show. Each line:
+# (contractor, item, pieces, rate, days ago, returned, rejected, material returned)
+SAMPLES: tuple[tuple[tuple[str, str, int, str, int, int, int, bool], ...], ...] = (
+    (("Rameshbhai", "Aari embroidery", 150, "3.00", 20, 150, 0, True),
+     ("Rameshbhai", "Aari embroidery", 100, "2.50", 6, 90, 10, False),
+     ("Sethji", "Agarbatti", 800, "0.50", 12, 800, 0, True)),
+    (("Rameshbhai", "Aari embroidery", 120, "2.75", 9, 110, 5, True),
+     ("Rameshbhai", "Zari border", 80, "4.00", 4, 80, 0, True)),
+    (("Rameshbhai", "Aari embroidery", 200, "3.00", 25, 190, 10, True),
+     ("Rameshbhai", "Aari embroidery", 150, "2.50", 7, 120, 15, False),
+     ("Kantaben", "Papad", 300, "1.00", 3, 300, 0, True)),
+    (("Sethji", "Agarbatti", 1000, "0.45", 10, 1000, 0, True),
+     ("Kantaben", "Papad", 250, "1.10", 5, 250, 0, True),
+     ("Rameshbhai", "Zari border", 60, "3.50", 8, 50, 10, False)),
+)  # fmt: skip
 
 
 def seed_demo(session: Session, today: dt.date | None = None) -> Worker:
     """Create the demo worker and ledger once; return the existing one if present."""
     existing = session.exec(select(Worker).where(Worker.is_demo)).first()
     if existing:
+        if existing.area is None:  # demo created before Phase 7
+            existing.area, existing.share_with_organiser = DEMO_AREA, True
+            session.add(existing)
+            session.commit()
         return existing
     today = today or dt.date.today()
     # Hinglish so judges can read it; Settings switches to Gujarati in one tap.
-    worker = Worker(name=DEMO_NAME, language="hinglish", is_demo=True)
+    # Shares with the organiser so the demo organiser view has her numbers too.
+    worker = Worker(name=DEMO_NAME, language="hinglish", is_demo=True, area=DEMO_AREA,
+                    share_with_organiser=True)  # fmt: skip
     session.add(worker)
     session.flush()
     assert worker.id is not None
@@ -130,3 +154,40 @@ def reset_demo(session: Session, today: dt.date | None = None) -> Worker:
         session.delete(worker)
     session.commit()
     return seed_demo(session, today)
+
+
+def seed_samples(session: Session, today: dt.date | None = None) -> None:
+    """Create the anonymous sample cluster once (they can never log in)."""
+    if session.exec(select(Worker).where(Worker.is_sample)).first():
+        return
+    today = today or dt.date.today()
+    for n, lines in enumerate(SAMPLES, start=1):
+        worker = Worker(name=f"Sample {n}", area=DEMO_AREA, is_sample=True,
+                        share_with_organiser=True)  # fmt: skip
+        _add(session, worker)
+        assert worker.id is not None
+        contractors: dict[str, int] = {}
+        for name, item, pieces, rate, ago, returned, rejected, material in lines:
+            if name not in contractors:
+                contractor = Contractor(worker_id=worker.id, name=name)
+                _add(session, contractor)
+                assert contractor.id is not None
+                contractors[name] = contractor.id
+            _sample_batch(session, contractors[name], item, pieces, D(rate),
+                          _days_ago(today, ago), returned, rejected, material)  # fmt: skip
+    session.commit()
+
+
+def _sample_batch(
+    session: Session, contractor_id: int, item: str, pieces: int, rate: D, on: dt.date,
+    returned: int, rejected: int, material: bool,
+) -> None:  # fmt: skip
+    batch = Batch(contractor_id=contractor_id, item=item, pieces_in=pieces, rate_per_piece=rate,
+                  date=on)  # fmt: skip
+    _add(session, batch)
+    assert batch.id is not None
+    back = on + dt.timedelta(days=2)
+    _add(session, ReturnEntry(batch_id=batch.id, pieces_returned=returned, date=back))
+    if rejected:
+        _add(session, Rejection(batch_id=batch.id, pieces=rejected, date=back,
+                                material_returned=material))  # fmt: skip

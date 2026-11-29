@@ -10,8 +10,8 @@ from sqlmodel import Session
 
 from app.config import get_settings
 from app.db import get_engine, init_db
-from app.routers import compose, media, onboarding, pages, pin
-from app.seed import seed_demo
+from app.routers import compose, media, onboarding, pages, phase7, pin
+from app.seed import seed_demo, seed_samples
 from app.web import (
     APP_DIR,
     UNLOCK_COOKIE,
@@ -28,6 +28,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     if get_settings().seed_demo_data:
         with Session(get_engine()) as session:
             seed_demo(session)
+            seed_samples(session)
     yield
 
 
@@ -69,14 +70,18 @@ def create_app() -> FastAPI:
     app.add_exception_handler(NeedsUnlock, _to_unlock)  # type: ignore[arg-type]
     app.middleware("http")(_keep_unlocked)
 
+    # Cloud Run's front end reserves /healthz on run.app URLs, so /health is the one to
+    # probe in production; /healthz stays for local tooling.
+    @app.get("/health")
     @app.get("/healthz")
-    def healthz() -> dict[str, str]:
+    def health() -> dict[str, str]:
         return {"status": "ok"}
 
     app.include_router(onboarding.router)
     app.include_router(compose.router)
     app.include_router(media.router)
     app.include_router(pin.router)
+    app.include_router(phase7.router)
     app.include_router(pages.router)
     return app
 

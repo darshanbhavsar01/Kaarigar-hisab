@@ -72,6 +72,10 @@
     font-size: var(--text-body);
     line-height: var(--text-body--line-height);
   }
+  /* Alpine hides x-cloak elements until it has started, so no flash of hidden UI. */
+  [x-cloak] {
+    display: none !important;
+  }
   .num {
     font-variant-numeric: tabular-nums;
   }

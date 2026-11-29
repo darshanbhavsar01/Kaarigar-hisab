@@ -1,7 +1,18 @@
 {% from "partials/ui.html" import icon %}
 {# Docked voice composer. A plain textarea so Wispr Flow can dictate into it.
    The server's answer (question, confirm sheet or notice) lands in #compose-result. #}
-<div class="fixed inset-x-0 bottom-16 z-10 mx-auto max-w-[480px] px-4 pb-3">
+{# Offline queue: if sending fails for lack of network, the sentence is kept in this
+   phone's storage; the "N baaki" chip puts the oldest back in the box to send again.
+   Nothing reaches the ledger without the usual confirm sheet. #}
+<div class="fixed inset-x-0 bottom-16 z-10 mx-auto max-w-[480px] px-4 pb-3"
+     x-data="{ drafts: JSON.parse(localStorage.getItem('kh_drafts') || '[]'), offline: false,
+               keep() { const box = document.getElementById('composer-text'); if (box.value.trim()) { this.drafts.push(box.value); localStorage.setItem('kh_drafts', JSON.stringify(this.drafts)); box.value = ''; this.offline = true } },
+               resend() { document.getElementById('composer-text').value = this.drafts.shift(); localStorage.setItem('kh_drafts', JSON.stringify(this.drafts)); this.offline = false; document.getElementById('composer').requestSubmit() } }"
+     @htmx:send-error.camel.window="if ($event.detail.elt.id === 'composer') keep()">
+  <p x-show="offline" x-cloak role="status" class="mb-2 rounded-card bg-warning-soft p-3 text-label">{{ t.offline_saved }}</p>
+  <button type="button" x-show="drafts.length && !offline" x-cloak @click="resend()"
+          class="mb-2 inline-flex min-h-12 items-center rounded-full bg-brand-soft px-4 text-label font-semibold text-brand"
+          x-text='{{ t.offline_waiting | tojson }}.replace("{n}", drafts.length)'></button>
   <div id="compose-result" aria-live="polite"></div>
   {# hx-on: clear the text box once the server has answered, ready for the next sentence. #}
   <form id="composer" hx-post="/compose" hx-target="#compose-result" hx-swap="innerHTML"

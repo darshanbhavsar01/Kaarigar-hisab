@@ -28,6 +28,7 @@ app/
     extract.py            # LLM chain -> ParsedEvent; clarify questions
     prompts.py            # system prompt + few-shot examples (gu/hi/hinglish)
     tts.py                # Gemini TTS / Cloud TTS failover, WAV, memory + disk cache
+    vision.py             # parchi photo -> ParchiData (Gemini vision via the same chain)
   services/
     ledger_view.py        # DB rows -> ledger inputs -> view models (no maths in routes)
     compose.py            # ParsedEvent -> Ask | Ready(PendingEvent) | Notice
@@ -37,6 +38,9 @@ app/
     queries.py            # answers to due / earnings / top-rejection questions
     earnings.py           # rolling 7/30-day earnings + fair-wage comparison
     pin.py                # PIN hashing + wrong-try lockout
+    parchi.py             # parchi photo lines vs her ledger
+    pramaan.py            # Aamdani Pramaan income PDF + proof code
+    organiser.py          # anonymised, k>=3 cluster view for organisers
     dictionary.py         # Wispr Flow dictionary CSV export
     events.py             # apply confirmed ParsedEvent to DB (batch matching FIFO)
     statements.py         # WhatsApp text builder (polite templates)
@@ -63,7 +67,7 @@ README.md
 ## Data model (SQLModel)
 | Table | Fields |
 | --- | --- |
-| Worker | id, name, phone?, language (gu/hi/hinglish), pin_hash? (PBKDF2), upi_id?, is_demo, created_at |
+| Worker | id, name, phone?, language (gu/hi/hinglish), pin_hash? (PBKDF2), upi_id?, is_demo, area?, share_with_organiser, is_sample, created_at |
 | Contractor | id, worker_id, name, phone?, created_at |
 | Batch | id, contractor_id, item, pieces_in, rate_per_piece (Decimal), date, status (open/closed) |
 | ReturnEntry | id, batch_id, pieces_returned, date |
@@ -71,6 +75,7 @@ README.md
 | Payment | id, contractor_id, amount, deduction_amount, deduction_reason?, deduction_agreed, date |
 | WorkDay | id, worker_id, date (for fair-wage denominator; auto-marked on any event) |
 | VoiceLog | id, worker_id, raw_text, parsed_json, event_type, confirmed (bool), created_at |
+| IncomeProof | id, worker_id, code, start, end, total, working_days, created_at |
 
 Money columns use a `DecimalText` type (stored as exact text) so SQLite never rounds
 through float. Batch `status` is not stored: open/closed is computed from pending pieces.

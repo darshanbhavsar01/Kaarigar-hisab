@@ -68,6 +68,36 @@
   </div>
 </section>
 
+<section class="mt-4 rounded-card border border-border bg-surface p-5" aria-labelledby="upi-title">
+  <h2 id="upi-title" class="text-h2 font-semibold">UPI</h2>
+  {% if upi_status == "saved" %}<p class="mt-2 text-body text-success" role="status">{{ t.upi_saved }}</p>{% endif %}
+  {% if upi_status == "invalid" %}<p class="mt-2 text-body text-danger" role="alert">{{ t.upi_invalid }}</p>{% endif %}
+  <form method="post" action="/settings/upi" class="mt-3">
+    <label for="upi" class="text-caption text-text-muted">{{ t.upi_label }}</label>
+    <div class="mt-1 flex gap-3">
+      <input id="upi" name="upi_id" value="{{ worker.upi_id or '' }}" placeholder="name@bank" autocomplete="off"
+             class="block min-h-12 min-w-0 flex-1 rounded-btn border border-border px-3 text-body focus:border-brand focus:outline-none">
+      <button type="submit" class="min-h-12 rounded-btn bg-brand px-4 text-label font-semibold text-white">{{ t.save }}</button>
+    </div>
+  </form>
+</section>
+
+<section class="mt-4 rounded-card border border-border bg-surface p-5" aria-labelledby="org-title">
+  <h2 id="org-title" class="text-h2 font-semibold">{{ t.org_section }}</h2>
+  <p class="mt-1 text-label text-text-muted">{{ t.org_help }}</p>
+  <p class="mt-3 text-body {{ 'text-success' if worker.share_with_organiser else '' }}">{{ t.org_share_on if worker.share_with_organiser else t.org_share_off }}</p>
+  <form method="post" action="/settings/organiser" class="mt-3 space-y-3">
+    <label class="block text-caption text-text-muted">{{ t.area_label }}
+      <input name="area" value="{{ worker.area or '' }}" maxlength="40" autocomplete="address-level2"
+             class="mt-1 block min-h-12 w-full rounded-btn border border-border px-3 text-body text-text focus:border-brand focus:outline-none">
+    </label>
+    <input type="hidden" name="share" value="{{ 'off' if worker.share_with_organiser else 'on' }}">
+    <button type="submit" class="min-h-12 w-full rounded-btn border border-border text-label font-medium {{ '' if worker.share_with_organiser else 'bg-brand text-white' }}">
+      {{ t.org_stop if worker.share_with_organiser else t.org_start }}
+    </button>
+  </form>
+</section>
+
 {% if worker.is_demo %}
 <form method="post" action="/settings/reset-demo" class="mt-4">
   <button type="submit" class="min-h-12 w-full rounded-btn border border-border bg-surface text-label font-medium text-text">

@@ -10,7 +10,7 @@ from app.db import DbSession
 from app.i18n import LANGUAGES
 from app.models import Worker
 from app.services.ledger_view import load_ledgers
-from app.services.statements import build_statement, whatsapp_link
+from app.services.statements import build_private_note, build_statement, whatsapp_link
 from app.web import current_worker, read_tts_key, render
 
 router = APIRouter()
@@ -34,16 +34,23 @@ def tts(key: str) -> Response:
 
 @router.get("/share/{contractor_id}", response_class=HTMLResponse)
 def share(
-    request: Request, contractor_id: int, worker: CurrentWorker, session: DbSession, lang: str = ""
-) -> HTMLResponse:
+    request: Request, contractor_id: int, worker: CurrentWorker, session: DbSession,
+    lang: str = "", to: str = "",
+) -> HTMLResponse:  # fmt: skip
     assert worker.id is not None
     ledger = next((x for x in load_ledgers(session, worker.id) if x.id == contractor_id), None)
     if ledger is None:
         raise HTTPException(status_code=404)
     statement_lang = lang if lang in LANG_CODES else worker.language
-    text = build_statement(ledger, worker.name, statement_lang)
+    private = to == "organiser"
+    text = (
+        build_private_note(ledger, worker.name, statement_lang)
+        if private
+        else build_statement(ledger, worker.name, statement_lang, worker.upi_id)
+    )
     return render(
         request, "pages/share.html", worker.language, nav="contractors",
         contractor=ledger.contractor, text=text, statement_lang=statement_lang,
-        languages=LANGUAGES, link=whatsapp_link(text, ledger.contractor.phone),
+        languages=LANGUAGES, private=private,
+        link=whatsapp_link(text, None if private else ledger.contractor.phone),
     )  # fmt: skip

@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% from "partials/ui.html" import icon %}
+{% block content %}
+<a href="/" class="mt-4 inline-flex min-h-12 items-center text-label font-medium text-text-muted">
+  {{ icon("chevron-left", "size-5") }}{{ t.back }}
+</a>
+<h1 class="text-h1 font-semibold">{{ t.parchi_title }}</h1>
+<p class="mt-1 text-body text-text-muted">{{ t.parchi_help }}</p>
+
+{# A plain multipart form: on phones `capture` opens the camera directly. #}
+<form method="post" action="/parchi" enctype="multipart/form-data" class="mt-4 space-y-4 rounded-card border border-border bg-surface p-5"
+      x-data="{ busy: false }" @submit="busy = true">
+  <label class="block">
+    <span class="text-label font-medium">{{ t.parchi_photo }}</span>
+    <input type="file" name="photo" accept="image/*" capture="environment" required
+           class="mt-2 block w-full text-body file:mr-3 file:min-h-12 file:rounded-btn file:border-0 file:bg-brand-soft file:px-4 file:font-semibold file:text-brand">
+  </label>
+  <label class="block">
+    <span class="text-label font-medium">{{ t.parchi_contractor }}</span>
+    <select name="contractor_id" class="mt-2 block min-h-12 w-full rounded-btn border border-border bg-surface px-3 text-body">
+      <option value="">{{ t.parchi_auto }}</option>
+      {% for cid, name in contractors %}<option value="{{ cid }}">{{ name }}</option>{% endfor %}
+    </select>
+  </label>
+  <button type="submit" :disabled="busy"
+          class="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-btn bg-brand text-label font-semibold text-white disabled:opacity-70">
+    {{ icon("camera", "size-5") }}<span x-text="busy ? {{ t.listening | tojson | forceescape }} : {{ t.parchi_check | tojson | forceescape }}">{{ t.parchi_check }}</span>
+  </button>
+</form>
+
+{% if error %}<p class="mt-4 rounded-card bg-warning-soft p-4 text-body" role="alert">{{ error }}</p>{% endif %}
+
+{% if result and result.readable %}
+<section class="mt-6" aria-labelledby="audit-title">
+  <h2 id="audit-title" class="text-h2 font-semibold">
+    {{ result.contractor or "" }}
+    <span class="block text-body font-normal {{ 'text-danger' if result.differences else 'text-success' }}">
+      {{ t.parchi_result.format(n=result.differences) if result.differences else t.parchi_all_match }}
+    </span>
+  </h2>
+  <ul class="mt-3 space-y-3">
+    {% for row in result.rows %}
+    {% set tone = {"match": "border-border", "differs": "border-danger", "missing": "border-warning"}[row.status] %}
+    <li class="rounded-card border {{ tone }} bg-surface p-4">
+      <p class="text-body font-semibold">{{ row.item }}</p>
+      <dl class="mt-1 grid grid-cols-2 gap-2 text-label">
+        <div><dt class="text-caption text-text-muted">{{ t.parchi_on_parchi }}</dt><dd class="num">{{ row.on_parchi }}</dd></div>
+        <div><dt class="text-caption text-text-muted">{{ t.parchi_in_record }}</dt><dd class="num">{{ row.in_record }}</dd></div>
+      </dl>
+      <p class="mt-2 text-label {{ 'text-danger' if row.status == 'differs' else ('text-warning' if row.status == 'missing' else 'text-success') }}">{{ row.note }}</p>
+    </li>
+    {% endfor %}
+  </ul>
+  {% if result.parchi_total and result.record_earned %}
+  <p class="mt-3 text-label text-text-muted">{{ t.parchi_totals.format(parchi=result.parchi_total, earned=result.record_earned, due=result.record_due) }}</p>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

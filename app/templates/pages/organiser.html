@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% from "partials/ui.html" import icon %}
+{% block title %}{{ t.org_title }} · {{ t.app_name }}{% endblock %}
+{% block content %}
+<header class="pt-8">
+  <p class="text-label font-medium text-brand">{{ t.app_name }}</p>
+  <h1 class="text-h1 font-semibold">{{ t.org_title }}</h1>
+  <nav class="mt-3 flex gap-2" aria-label="{{ t.language_label }}">
+    {% for code, native in languages %}
+    <a href="/organiser?lang={{ code }}" class="flex min-h-12 items-center rounded-full border px-4 text-label {{ 'border-brand bg-brand-soft text-brand' if code == lang else 'border-border bg-surface' }}"
+       lang="{{ 'hi-Latn' if code == 'hinglish' else code }}">{{ native }}</a>
+    {% endfor %}
+  </nav>
+</header>
+
+{% if not view %}
+<form method="post" action="/organiser" class="mt-6 rounded-card border border-border bg-surface p-5">
+  <label for="org-code" class="text-label font-medium">{{ t.org_code_label }}</label>
+  <input id="org-code" name="code" type="password" required autocomplete="current-password"
+         class="mt-2 block min-h-12 w-full rounded-btn border border-border px-3 text-body focus:border-brand focus:outline-none">
+  {% if wrong %}<p class="mt-2 text-body text-danger" role="alert">{{ t.org_wrong_code }}</p>{% endif %}
+  <button type="submit" class="mt-4 min-h-12 w-full rounded-btn bg-brand text-label font-semibold text-white">{{ t.org_open }}</button>
+</form>
+{% else %}
+<p class="mt-4 text-body">{{ t.org_workers.format(n=view.workers_sharing) }}</p>
+<p class="text-caption text-text-muted">{{ t.org_privacy }}</p>
+
+<section class="mt-6" aria-labelledby="org-items">
+  <h2 id="org-items" class="text-h2 font-semibold">{{ t.org_items }}</h2>
+  <ul class="mt-3 space-y-3">
+    {% for row in view.items %}
+    <li class="rounded-card border border-border bg-surface p-4">
+      <div class="flex items-baseline justify-between gap-3">
+        <p class="text-body font-semibold">{{ row.item }}</p>
+        <p class="text-caption text-text-muted">{{ t.org_col_workers.format(n=row.workers) }}</p>
+      </div>
+      <p class="num mt-1 text-body">{{ t.org_rate_range.format(min=row.rate_min | inr(always_paise=True), max=row.rate_max | inr(always_paise=True), median=row.rate_median | inr(always_paise=True)) }}</p>
+      {% if row.rejection %}<p class="text-label text-text-muted">{{ t.org_col_reject.format(rate=row.rejection | pct) }}</p>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+
+<section class="mt-6" aria-labelledby="org-contractors">
+  <h2 id="org-contractors" class="text-h2 font-semibold">{{ t.org_contractors }}</h2>
+  <ul class="mt-3 space-y-3">
+    {% for row in view.contractors %}
+    <li class="rounded-card border {{ 'border-danger' if row.unreturned_workers else 'border-border' }} bg-surface p-4">
+      <div class="flex items-baseline justify-between gap-3">
+        <p class="text-body font-semibold">{{ row.name }}</p>
+        <p class="text-caption text-text-muted">{{ t.org_col_workers.format(n=row.workers) }}</p>
+      </div>
+      {% if row.rejection %}<p class="text-label">{{ t.org_col_reject.format(rate=row.rejection | pct) }}</p>{% endif %}
+      {% if row.rate_cut_workers %}<p class="text-label text-warning">{{ t.org_col_cuts.format(n=row.rate_cut_workers) }}</p>{% endif %}
+      {% if row.unreturned_workers %}<p class="text-label text-danger">{{ t.org_col_unreturned.format(n=row.unreturned_workers) }}</p>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% if view.hidden_groups %}<p class="mt-4 text-caption text-text-muted">{{ t.org_hidden.format(n=view.hidden_groups) }}</p>{% endif %}
+{% endif %}
+{% endblock %}

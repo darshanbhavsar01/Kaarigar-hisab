@@ -15,6 +15,7 @@ from google.genai import types
 from pydantic import BaseModel
 
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
+Image = tuple[bytes, str]  # (data, mime type), e.g. a parchi photo
 
 
 class ProviderError(Exception):
@@ -41,7 +42,9 @@ class GeminiProvider:
     def label(self) -> str:
         return f"gemini:{self.key_label}:{self.model}"
 
-    def generate(self, system: str, user: str, schema: type[BaseModel]) -> str:
+    def generate(
+        self, system: str, user: str, schema: type[BaseModel], image: Image | None = None
+    ) -> str:
         client = genai.Client(
             api_key=self.api_key,
             # The Gemini API rejects deadlines under 10 s.
@@ -55,8 +58,11 @@ class GeminiProvider:
             thinking_config=_thinking_for(self.model),
         )
         try:
+            contents: list = [user]
+            if image is not None:
+                contents.insert(0, types.Part.from_bytes(data=image[0], mime_type=image[1]))
             response = client.models.generate_content(
-                model=self.model, contents=user, config=config
+                model=self.model, contents=contents, config=config
             )
         except genai_errors.APIError as exc:
             raise _classify(exc.code, str(exc)) from exc
@@ -84,7 +90,11 @@ class GroqProvider:
     def label(self) -> str:
         return f"groq:{self.model}"
 
-    def generate(self, system: str, user: str, schema: type[BaseModel]) -> str:
+    def generate(
+        self, system: str, user: str, schema: type[BaseModel], image: Image | None = None
+    ) -> str:
+        if image is not None:
+            raise ProviderError("this Groq model cannot read images")
         schema_text = json.dumps(schema.model_json_schema())
         payload = {
             "model": self.model,

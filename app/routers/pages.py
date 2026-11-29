@@ -1,6 +1,7 @@
 """Read-only screens: Home, Contractors, Contractor detail, Earnings, Settings."""
 
 import datetime as dt
+import re
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
@@ -70,11 +71,12 @@ def earnings(
 
 
 @router.get("/settings", response_class=HTMLResponse)
-def settings(request: Request, worker: CurrentWorker, pin: str = "") -> HTMLResponse:
+def settings(request: Request, worker: CurrentWorker, pin: str = "", upi: str = "") -> HTMLResponse:
     return render(
         request, "pages/settings.html", worker.language, nav="settings",
         worker=worker, languages=LANGUAGES,
         pin_status=pin if pin in {"saved", "mismatch"} else "",
+        upi_status=upi if upi in {"saved", "invalid"} else "",
     )  # fmt: skip
 
 
@@ -126,6 +128,35 @@ def reset_demo_data(worker: CurrentWorker, session: DbSession) -> RedirectRespon
     response = RedirectResponse("/", status_code=303)
     remember_worker(response, fresh.id)
     return response
+
+
+UPI_PATTERN = re.compile(r"^[A-Za-z0-9._-]{2,64}@[A-Za-z]{2,32}$")
+
+
+@router.post("/settings/upi")
+def set_upi(
+    worker: CurrentWorker, session: DbSession, upi_id: Annotated[str, Form()] = ""
+) -> RedirectResponse:
+    value = upi_id.strip()
+    if value and not UPI_PATTERN.match(value):
+        return RedirectResponse("/settings?upi=invalid", status_code=303)
+    worker.upi_id = value or None
+    session.add(worker)
+    session.commit()
+    return RedirectResponse("/settings?upi=saved", status_code=303)
+
+
+@router.post("/settings/organiser")
+def set_organiser_sharing(
+    worker: CurrentWorker, session: DbSession,
+    share: Annotated[str, Form()] = "", area: Annotated[str, Form()] = "",
+) -> RedirectResponse:  # fmt: skip
+    """Opt in/out of the anonymous organiser view; off by default for every new worker."""
+    worker.share_with_organiser = share == "on"
+    worker.area = " ".join(area.split())[:40] or worker.area
+    session.add(worker)
+    session.commit()
+    return RedirectResponse("/settings", status_code=303)
 
 
 @router.post("/settings/logout")

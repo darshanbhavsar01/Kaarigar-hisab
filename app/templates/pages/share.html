@@ -5,13 +5,13 @@
 <a href="/contractors/{{ contractor.id }}" class="mt-4 inline-flex min-h-12 items-center text-label font-medium text-text-muted">
   {{ icon("chevron-left", "size-5") }}{{ t.back }}
 </a>
-<h1 class="text-h1 font-semibold">{{ t.share_title.format(name=contractor.name) }}</h1>
+<h1 class="text-h1 font-semibold">{{ t.note_title if private else t.share_title.format(name=contractor.name) }}</h1>
 
 <fieldset class="mt-4">
   <legend class="text-label font-medium text-text-muted">{{ t.share_language }}</legend>
   <div class="mt-2 grid grid-cols-3 gap-2">
     {% for code, native in languages %}
-    <a href="/share/{{ contractor.id }}?lang={{ code }}" {% if code == statement_lang %}aria-current="true"{% endif %}
+    <a href="/share/{{ contractor.id }}?lang={{ code }}{% if private %}&to=organiser{% endif %}" {% if code == statement_lang %}aria-current="true"{% endif %}
        class="flex min-h-12 items-center justify-center rounded-btn border text-body font-semibold {{ 'border-brand bg-brand-soft text-brand' if code == statement_lang else 'border-border bg-surface' }}">
       <span lang="{{ 'hi-Latn' if code == 'hinglish' else code }}">{{ native }}</span>
     </a>

@@ -14,7 +14,7 @@ from typing import Protocol, TypeVar
 
 from pydantic import BaseModel, ValidationError
 
-from app.ai.providers import GeminiProvider, GroqProvider, ProviderError, QuotaError
+from app.ai.providers import GeminiProvider, GroqProvider, Image, ProviderError, QuotaError
 from app.config import Settings, get_settings
 
 log = logging.getLogger(__name__)
@@ -48,15 +48,17 @@ class LLMChain:
         self.clock = clock
         self._blocked_until: dict[str, float] = {}
 
-    def generate(self, system: str, user: str, schema: type[T]) -> T:
+    def generate(self, system: str, user: str, schema: type[T], image: Image | None = None) -> T:
         deadline = self.clock() + self.total_budget_s
+        # Only pass `image` when there is one, so text-only providers keep a simple signature.
+        extra = {"image": image} if image is not None else {}
         for provider in self.providers:
             if self.clock() >= deadline:
                 break
             if self._blocked_until.get(provider.label, 0) > self.clock():
                 continue
             try:
-                return schema.model_validate_json(provider.generate(system, user, schema))
+                return schema.model_validate_json(provider.generate(system, user, schema, **extra))
             except QuotaError as exc:
                 wait = min(max(exc.retry_after_s or 0, self.cooldown_s), MAX_COOLDOWN_S)
                 self._blocked_until[provider.label] = self.clock() + wait

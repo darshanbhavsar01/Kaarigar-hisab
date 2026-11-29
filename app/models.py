@@ -37,6 +37,11 @@ class Worker(SQLModel, table=True):
     pin_hash: str | None = None
     upi_id: str | None = None
     is_demo: bool = False
+    # Phase 7. Server defaults let add_missing_columns() upgrade older databases.
+    area: str | None = None  # cluster for the organiser view, e.g. "Ahmedabad"
+    share_with_organiser: bool = Field(default=False, sa_column_kwargs={"server_default": "0"})
+    # Anonymous sample workers that give the organiser view enough data in the demo.
+    is_sample: bool = Field(default=False, sa_column_kwargs={"server_default": "0"})
     created_at: dt.datetime = Field(default_factory=utcnow)
 
 
@@ -99,4 +104,17 @@ class VoiceLog(SQLModel, table=True):
     parsed_json: str | None = None
     event_type: str | None = None
     confirmed: bool = False
+    created_at: dt.datetime = Field(default_factory=utcnow)
+
+
+class IncomeProof(SQLModel, table=True):
+    """Each "Aamdani Pramaan" PDF issued, so a lender can check its code online."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    worker_id: int = Field(foreign_key="worker.id", index=True)
+    code: str = Field(index=True, unique=True)
+    start: dt.date
+    end: dt.date
+    total: Decimal = Field(sa_column=money_column())
+    working_days: int
     created_at: dt.datetime = Field(default_factory=utcnow)
