@@ -7,7 +7,10 @@ takes from a contractor, so it reuses compose's resolvers with his wording.
 
 import datetime as dt
 
-from app.i18n import Strings
+from app.i18n import Strings, format_date
+from app.i18n.numbers import format_qty
+from app.ledger import engine as le
+from app.ledger import materials as lm
 from app.models import CustomerOrder
 from app.services import compose, dates
 from app.services.compose import Ask, Chip, Draft, Notice, Outcome, PendingEvent, Ready
@@ -45,6 +48,10 @@ def resolve(
             outcome = _money_in(draft, buyers, t)
         case "order_cost":
             outcome = _cost(draft, buyers, t)
+        case "material_issued":
+            outcome = _material_out(draft, karigars, t)
+        case "material_back":
+            outcome = _material_in(draft, karigars, t)
         case _:
             return Notice(t["err_not_understood"])
     return compose.finish_date(draft, outcome, t, today)
@@ -175,4 +182,108 @@ def _cost(draft: Draft, buyers: list[ContractorLedger], t: Strings) -> Outcome:
     return Ready(PendingEvent(
         kind="order_cost", log_id=draft.log_id, amount=compose.to_money(amount),
         order_id=order.id, contractor_id=order.buyer_id, description=what,
+    ))  # fmt: skip
+
+
+# Material given out with a batch, and leftover material coming back.
+
+
+def _open_batches(x: ContractorLedger) -> list[le.BatchIn]:
+    return [b for b in x.batch_inputs() if le.pending(b) > 0]
+
+
+def _batch_chip(b: le.BatchIn, t: Strings) -> Chip:
+    label = f"{b.item} · {format_date(b.on, t['_lang'])} · {le.pending(b)}"
+    return Chip(label, str(b.id))
+
+
+def _material_batch(draft: Draft, who: ContractorLedger, t: Strings) -> le.BatchIn | Ask | Notice:
+    """The batch the material goes with: a tapped chip, then work given to the same
+    karigar earlier in this sentence, then her only open batch (of the item said)."""
+    batches = _open_batches(who)
+    chosen = [b for b in batches if b.id == draft.batch_id]
+    if chosen:
+        return chosen[0]
+    if not batches:
+        return Notice(t["err_no_open_batch"].format(contractor=who.contractor.name))
+    fresh = [b for b in batches if b.id < 0]
+    if fresh:
+        return fresh[-1]
+    if draft.event.item:
+        same = [b for b in batches if compose.snap_item(draft.event.item, [b.item]) == b.item]
+        batches = same or batches
+    if len(batches) == 1:
+        return batches[0]
+    return Ask("batch_id", t["ask_which_batch"], tuple(_batch_chip(b, t) for b in batches[-4:]))
+
+
+def _material_out(draft: Draft, karigars: list[ContractorLedger], t: Strings) -> Outcome:
+    pool = [x for x in karigars if _open_batches(x)]
+    if not pool:
+        return Notice(t["err_no_batch_for_material"])
+    who = compose.pick_contractor(draft, karigars, pool, _words(t, "karigar"), allow_new=False)
+    if isinstance(who, Ask):
+        return who
+    assert isinstance(who, ContractorLedger)
+    batch = _material_batch(draft, who, t)
+    if not isinstance(batch, le.BatchIn):
+        return batch
+    ev = draft.event
+    if not ev.material:
+        return Ask("material", t["ask_material_name"])
+    if not ev.quantity or ev.quantity <= 0:
+        return Ask("quantity", t["ask_material_qty"])
+    known = [m.material for x in karigars for m in x.materials]
+    return Ready(PendingEvent(
+        kind="material_issued", log_id=draft.log_id, contractor_id=who.id, batch_id=batch.id,
+        item=batch.item, material=compose.snap_item(ev.material, known),
+        quantity=compose.to_money(ev.quantity), unit=(ev.unit or "").strip()[:20],
+    ))  # fmt: skip
+
+
+def _still_out(x: ContractorLedger) -> list[lm.MaterialIn]:
+    return [m for m in x.material_inputs() if lm.outstanding(m) > 0]
+
+
+def _which_material(draft: Draft, who: ContractorLedger, t: Strings) -> lm.MaterialIn | Ask:
+    out = _still_out(who)
+    chosen = [m for m in out if m.id == draft.material_id]
+    if chosen:
+        return chosen[0]
+    if draft.event.material:
+        named = draft.event.material
+        out = [m for m in out if compose.snap_item(named, [m.material]) == m.material] or out
+    if len(out) == 1:
+        return out[0]
+    chips = tuple(
+        Chip(f"{m.material} {format_qty(lm.outstanding(m))} {m.unit}".strip(), str(m.id))
+        for m in out[-4:]
+    )
+    return Ask("material_id", t["ask_which_material"], chips)
+
+
+def _material_in(draft: Draft, karigars: list[ContractorLedger], t: Strings) -> Outcome:
+    pool = [x for x in karigars if _still_out(x)]
+    if not pool:
+        return Notice(t["err_no_material_out"])
+    who = compose.pick_contractor(draft, karigars, pool, _words(t, "karigar"), allow_new=False)
+    if isinstance(who, Ask):
+        return who
+    assert isinstance(who, ContractorLedger)
+    if not _still_out(who):
+        return Notice(t["err_no_material_out"])
+    m = _which_material(draft, who, t)
+    if isinstance(m, Ask):
+        return m
+    left = lm.outstanding(m)
+    if not draft.event.quantity or draft.event.quantity <= 0:
+        chip = Chip(f"{format_qty(left)} {m.unit}".strip(), str(left))
+        return Ask("quantity", t["ask_material_back_qty"], (chip,))
+    quantity = compose.to_money(draft.event.quantity)
+    if quantity > left:
+        n, what = format_qty(left), m.material
+        return Notice(t["err_material_too_much"].format(n=n, unit=m.unit, material=what), "warning")
+    return Ready(PendingEvent(
+        kind="material_back", log_id=draft.log_id, contractor_id=who.id, batch_id=m.batch_id,
+        material_id=m.id, material=m.material, quantity=quantity, unit=m.unit,
     ))  # fmt: skip

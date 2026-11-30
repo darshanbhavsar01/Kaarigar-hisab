@@ -501,4 +501,46 @@ STRINGS: dict[str, str] = {
     "say_owes_most": "Sabse zyada {name} ke baaki hain: {amount}.",
     "say_buyer_owes": "{name} se {amount} lene hain.",
     "say_karigar_owed": "{name} ko {amount} dene hain.",
+    # Phase 13: paper khata import, material given per batch
+    "khata_title": "Purana khata photo se",
+    "khata_help": (
+        "Register ke ek panne ki photo lijiye. 10 line tak entry banengi; har ek "
+        "aap dekh kar hi save karenge."
+    ),
+    "khata_photo": "Panne ki photo",
+    "khata_said": "Is panne ke baare mein kuch? (zaroori nahi)",
+    "khata_said_example": "Yeh Rameshbhai ka panna hai, November ka",
+    "khata_read": "Panna padho",
+    "khata_reading": "Padh rahe hain...",
+    "khata_private": "Photo rakhi nahi jaati. Sirf aapki pakki ki hui line save hoti hain.",
+    "khata_nothing": "Is panne par koi entry padhi nahi gayi. Saaf photo lijiye.",
+    "khata_rows_cut": (
+        "Yahan pehli {n} line hain; {cut} aur chhod di. Baaki ke liye ek aur photo lijiye."
+    ),
+    "err_no_batch_for_material": "Kisi karigar ke paas abhi khula kaam nahi hai.",
+    "ask_which_batch": "Kaunse kaam ke saath?",
+    "ask_material_name": "Kaunsa maal?",
+    "ask_material_qty": "Kitna maal?",
+    "err_no_material_out": "Abhi kisi karigar ke paas maal baaki nahi.",
+    "ask_which_material": "Kaunsa maal wapas aaya?",
+    "ask_material_back_qty": "Kitna wapas aaya?",
+    "err_material_too_much": "{material} sirf {n} {unit} baaki hai.",
+    "title_material_issued": "Maal diya",
+    "title_material_back": "Maal wapas",
+    "label_material_out": "diya",
+    "label_material_in": "wapas",
+    "say_material_issued": "{karigar} ko {quantity} {material} diya.",
+    "say_material_back": "{karigar} ne {quantity} {material} wapas diya.",
+    "material_alert": (
+        "{karigar} ke paas {date} ke {item} kaam ka {left} {material} baaki hai, "
+        "aur woh kaam poora ho gaya."
+    ),
+    "brief_material": "{name} ke paas poore hue kaam ka {left} {material} baaki hai.",
+    "materials_title": "Maal",
+    "materials_out_title": "Maal wapas nahi aaya",
+    "material_used": "Baaki lag gaya",
+    "material_given": "Diya",
+    "material_came_back": "Wapas",
+    "material_left": "Baaki",
+    "material_settle": "Baaki kaam mein lag gaya",
 }

@@ -198,10 +198,10 @@ class _Chain:
 
 def test_read_parchi_sends_image_and_maps_failure(monkeypatch: pytest.MonkeyPatch) -> None:
     chain = _Chain(ParchiData())
-    monkeypatch.setattr(vision, "get_chain", lambda: chain)
+    monkeypatch.setattr(vision, "get_vision_chain", lambda: chain)
     assert vision.get_parchi_reader()(b"img", "image/png", ["Rameshbhai"], ["Aari"]) == ParchiData()
     assert chain.args[1] == (b"img", "image/png") and "Rameshbhai" in chain.args[0]
-    monkeypatch.setattr(vision, "get_chain", lambda: _Chain(AllProvidersFailed()))
+    monkeypatch.setattr(vision, "get_vision_chain", lambda: _Chain(AllProvidersFailed()))
     with pytest.raises(ExtractionFailed):
         vision.read_parchi(b"img", "image/png", [], [])
 

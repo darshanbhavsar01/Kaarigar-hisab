@@ -1,0 +1,33 @@
+{
+  "text": "Meena ne paav kilo zari dhaga wapas diya",
+  "provider": "groq:openai/gpt-oss-120b",
+  "output": {
+    "actions": [
+      {
+        "event_type": "material_back",
+        "contractor_name": "Meena",
+        "item": null,
+        "pieces": null,
+        "rejected_pieces": null,
+        "rate_per_piece": null,
+        "amount": null,
+        "deduction_amount": null,
+        "deduction_reason": null,
+        "material_returned": null,
+        "query_type": null,
+        "buyer_name": null,
+        "order_ref": null,
+        "due_said": null,
+        "description": null,
+        "material": "Zari dhaga",
+        "quantity": 0.25,
+        "unit": "kg",
+        "date_said": null,
+        "missing_fields": [],
+        "language_detected": "hinglish",
+        "confidence": 0.99
+      }
+    ],
+    "language_detected": "hinglish"
+  }
+}

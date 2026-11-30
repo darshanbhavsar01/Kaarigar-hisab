@@ -103,6 +103,20 @@ class ReturnEntry(SQLModel, table=True):
     date: dt.date
 
 
+class MaterialIssue(SQLModel, table=True):
+    """Material a karkhana gave out with a batch (silk, zari thread): what went out, what
+    came back, and when he marked the rest as used up."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    batch_id: int = Field(foreign_key="batch.id", index=True)
+    material: str
+    quantity: Decimal = Field(sa_column=money_column())
+    unit: str = ""
+    returned_quantity: Decimal = Field(default=Decimal("0"), sa_column=money_column())
+    date: dt.date
+    settled_at: dt.date | None = None  # the rest was used in the work
+
+
 class Rejection(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     batch_id: int = Field(foreign_key="batch.id", index=True)
@@ -141,7 +155,8 @@ class VoiceLog(SQLModel, table=True):
     event_type: str | None = None
     confirmed: bool = False
     # "wispr": the sentence arrived in the text box (we cannot tell Wispr Flow dictation
-    # from typing, so this means "dictated or typed"); "browser_audio": the in-app mic.
+    # from typing, so this means "dictated or typed"); "browser_audio": the in-app mic;
+    # "photo": a register page read from a photo (the photo itself is never stored).
     # Empty on rows from before Phase 9.
     source: str | None = None
     stt_ms: int | None = None  # transcription time, browser audio only

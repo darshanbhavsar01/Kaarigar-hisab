@@ -17,7 +17,14 @@ from app.ledger import engine as le
 from app.ledger import munim
 from app.ledger import orders as lo
 from app.services import speech
-from app.services.karkhana_view import OrderSummary, all_orders, buyer_dues, karigar_dues, links
+from app.services.karkhana_view import (
+    OrderSummary,
+    all_orders,
+    buyer_dues,
+    karigar_dues,
+    links,
+    unreturned_materials,
+)
 from app.services.ledger_view import ContractorLedger
 
 COOKIE = "brief_day"  # the day the brief last played on this phone
@@ -120,6 +127,8 @@ def _karkhana_lines(
         lines.append(s["brief_holding"].format(name=name, pieces=pieces))
     if orders and not risky:
         lines.append(s["brief_on_track"].format(n=len(orders)))
+    for m in unreturned_materials(ledgers, s)[:MAX_DUE_LINES]:
+        lines.append(s["brief_material"].format(name=m.karigar, left=m.left, material=m.material))
     lena = lo.receivables(buyer_dues(ledgers).values())
     dena = lo.payables(karigar_dues(ledgers).values())
     lines.append(s["say_lena_dena"].format(lena=money(lena), dena=money(dena)))

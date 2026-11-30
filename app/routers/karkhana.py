@@ -9,9 +9,9 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from app.db import DbSession
 from app.i18n import LANGUAGES, get_strings
 from app.i18n.numbers import format_inr
-from app.ledger.engine import ZERO
+from app.ledger.engine import ZERO, LedgerError
 from app.models import Worker, utcnow
-from app.services import karkhana_view, sharing, trust_view
+from app.services import events, karkhana_view, sharing, trust_view
 from app.services.bill import render_bill
 from app.services.karkhana_view import OrderDetail
 from app.services.ledger_view import load_ledgers
@@ -83,3 +83,15 @@ def send_bill(
     )  # fmt: skip
     buyer = next(x for x in load_ledgers(session, _owner(worker)) if x.id == o.buyer_id)
     return RedirectResponse(whatsapp_link(text, buyer.contractor.phone), status_code=303)
+
+
+@router.post("/materials/{material_id}/settle")
+def settle_material(
+    material_id: int, worker: CurrentWorker, session: DbSession
+) -> RedirectResponse:
+    """The rest was used: that material stops counting as out with the karigar."""
+    try:
+        karigar_id = events.settle_material(session, _owner(worker), material_id, dt.date.today())
+    except LedgerError as exc:
+        raise HTTPException(status_code=404) from exc
+    return RedirectResponse(f"/contractors/{karigar_id}", status_code=303)

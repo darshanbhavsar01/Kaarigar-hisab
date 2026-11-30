@@ -4,7 +4,7 @@ import dataclasses
 import datetime as dt
 
 from app.i18n import Strings, format_date, speech_strings
-from app.i18n.numbers import format_inr, format_percent
+from app.i18n.numbers import format_inr, format_percent, format_qty
 from app.ledger import alerts as al
 from app.ledger import engine as le
 from app.schemas import AlertView, ConfirmCard, ConfirmRow, ConfirmView
@@ -21,6 +21,8 @@ TITLES = {
     "payment": ("title_payment", "banknote"),
     "order_created": ("title_order", "file-text"),
     "order_cost": ("title_cost", "wallet"),
+    "material_issued": ("title_material_issued", "package"),
+    "material_back": ("title_material_back", "package-check"),
 }
 # His book: the same events seen from the karkhana's side.
 KARKHANA_TITLES = {
@@ -114,6 +116,10 @@ def _rows(
 ) -> list[ConfirmRow]:
     if p.kind in {"order_created", "order_cost"}:
         return _order_rows(p, t, lang)
+    if p.kind in {"material_issued", "material_back"}:
+        quantity = f"{format_qty(p.quantity or le.ZERO)} {p.unit}".strip()
+        label = "label_material_out" if p.kind == "material_issued" else "label_material_in"
+        return [ConfirmRow(quantity, t[label], note=p.material)]
     if p.kind == "material_received":
         rate = format_inr(p.rate or le.ZERO, always_paise=True)
         return [

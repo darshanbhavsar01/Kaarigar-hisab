@@ -119,7 +119,8 @@ def contractor_detail(
         return _buyer(request, worker, session, ledger)
     trust = trust_view.contractor_trust(session, _wid(worker), ledger, t)
     return render(request, "pages/contractor_detail.html", worker.language, nav="contractors",
-                  d=detail, trust=trust, book=worker.mode)  # fmt: skip
+                  d=detail, trust=trust, book=worker.mode,
+                  materials=karkhana_view.material_rows(ledger, t))  # fmt: skip
 
 
 def _buyer(

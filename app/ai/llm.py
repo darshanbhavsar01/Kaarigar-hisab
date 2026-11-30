@@ -80,14 +80,15 @@ class LLMChain:
         raise AllProvidersFailed
 
 
-def build_providers(settings: Settings) -> list[Provider]:
+def build_providers(settings: Settings, timeout_s: float | None = None) -> list[Provider]:
+    timeout = timeout_s or settings.llm_timeout_s
     providers: list[Provider] = []
     if settings.gcp_project:
         providers += [
             GeminiProvider(
                 "",
                 model,
-                settings.llm_timeout_s,
+                timeout,
                 "vertex",
                 settings.gcp_project,
                 settings.vertex_location,
@@ -102,11 +103,9 @@ def build_providers(settings: Settings) -> list[Provider]:
         if not key:
             continue
         for model in settings.gemini_model_list:
-            providers.append(GeminiProvider(key, model, settings.llm_timeout_s, key_label))
+            providers.append(GeminiProvider(key, model, timeout, key_label))
     if settings.groq_api_key:
-        providers.append(
-            GroqProvider(settings.groq_api_key, settings.groq_model, settings.llm_timeout_s)
-        )
+        providers.append(GroqProvider(settings.groq_api_key, settings.groq_model, timeout))
     return providers
 
 
@@ -114,3 +113,14 @@ def build_providers(settings: Settings) -> list[Provider]:
 def get_chain() -> LLMChain:
     settings = get_settings()
     return LLMChain(build_providers(settings), settings.llm_cooldown_s, settings.llm_total_budget_s)
+
+
+@lru_cache
+def get_vision_chain() -> LLMChain:
+    """The same providers with photo-sized time limits (Groq cannot read images)."""
+    settings = get_settings()
+    return LLMChain(
+        build_providers(settings, settings.vision_timeout_s),
+        settings.llm_cooldown_s,
+        settings.vision_total_budget_s,
+    )

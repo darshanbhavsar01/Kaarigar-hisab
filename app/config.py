@@ -62,6 +62,10 @@ class Settings(BaseSettings):
     # Caps total wait across failovers so she never stares at a spinner too long.
     llm_total_budget_s: float = 20.0
     llm_cooldown_s: float = 60.0
+    # Reading a photo (a parchi, or a register page of up to 10 rows) takes longer than
+    # one sentence, so photos get their own, longer limits.
+    vision_timeout_s: float = 25.0
+    vision_total_budget_s: float = 45.0
 
     # Speech: Gemini TTS on the AI Studio keys (secondary key first, to spread quota);
     # Cloud TTS only once GCP billing is on.

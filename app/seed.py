@@ -14,6 +14,7 @@ from app.models import (
     Batch,
     Contractor,
     CustomerOrder,
+    MaterialIssue,
     OrderCost,
     Payment,
     PaymentClaim,
@@ -163,6 +164,7 @@ def _wipe(session: Session, worker: Worker) -> None:
     session.exec(delete(ShareLink).where(col(ShareLink.id).in_(link_ids)))
     session.exec(delete(ReturnEntry).where(col(ReturnEntry.batch_id).in_(batch_ids)))
     session.exec(delete(Rejection).where(col(Rejection.batch_id).in_(batch_ids)))
+    session.exec(delete(MaterialIssue).where(col(MaterialIssue.batch_id).in_(batch_ids)))
     session.exec(delete(Batch).where(col(Batch.id).in_(batch_ids)))
     session.exec(delete(Payment).where(col(Payment.contractor_id).in_(contractor_ids)))
     session.exec(delete(OrderCost).where(col(OrderCost.order_id).in_(order_ids)))
@@ -241,7 +243,12 @@ def _seed_orders(session: Session, owner_id: int, ids: dict[str, int], today: dt
         Payment(contractor_id=ids["Sapna Sarees"], amount=D("1000"), date=c, order_id=sapna.id),
         OrderCost(order_id=meera.id or 0, description="Dhaga", amount=D("100"), date=d),
         OrderCost(order_id=sapna.id or 0, description="Kapda", amount=D("150"), date=c),
-    )
+        # Farida's work is all back but the silk is not: the amber material alert.
+        MaterialIssue(batch_id=farida_aari.id or 0, material="Silk", quantity=D("2"),
+                      unit="meter", date=d),
+        MaterialIssue(batch_id=meena_zari.id or 0, material="Zari dhaga", quantity=D("1"),
+                      unit="kg", returned_quantity=D("0.25"), date=b),
+    )  # fmt: skip
 
 
 def seed_samples(session: Session, today: dt.date | None = None) -> None:

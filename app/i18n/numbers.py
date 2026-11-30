@@ -99,3 +99,8 @@ def speak_inr(
     if paise:
         return rupees_paise.format(r=say(int(whole)), p=say(int(paise * 100)))
     return rupees.format(r=say(int(whole)))
+
+
+def format_qty(quantity: Decimal) -> str:
+    """Material quantity without trailing zeros: 20.00 -> '20', 2.50 -> '2.5'."""
+    return f"{quantity.normalize():f}"

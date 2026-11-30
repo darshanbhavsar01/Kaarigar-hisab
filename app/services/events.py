@@ -5,10 +5,12 @@ import datetime as dt
 from sqlmodel import Session, select
 
 from app.ledger import engine as le
+from app.ledger import materials as lm
 from app.models import (
     Batch,
     Contractor,
     CustomerOrder,
+    MaterialIssue,
     OrderCost,
     Payment,
     Rejection,
@@ -59,7 +61,7 @@ def apply_many(
     return saved
 
 
-PLACEHOLDER_FIELDS = ("contractor_id", "batch_id", "order_id")
+PLACEHOLDER_FIELDS = ("contractor_id", "batch_id", "order_id", "material_id")
 
 
 def _real_ids(pending: PendingEvent, made: dict[str, dict[int, int]]) -> PendingEvent:
@@ -101,6 +103,8 @@ def _apply_one(
             ))  # fmt: skip
         case "order_created" | "order_cost":
             created |= _add_order_event(session, worker_id, contractor_id, pending, when)
+        case "material_issued" | "material_back":
+            created |= _add_material(session, ledgers[contractor_id], pending, when)
         case _:
             _add_work(session, ledgers[contractor_id], pending, when)
     session.flush()
@@ -108,7 +112,32 @@ def _apply_one(
     return created
 
 
-def _saved_id(session: Session, row: Batch | CustomerOrder) -> int:
+def _add_material(
+    session: Session, karigar: ContractorLedger, pending: PendingEvent, when: dt.date
+) -> dict[str, int]:
+    """Material out with one of his batches, or some of it back."""
+    if pending.quantity is None:
+        raise le.LedgerError("no quantity")
+    if pending.kind == "material_issued":
+        if pending.batch_id not in {b.id for b in karigar.batches}:
+            raise le.LedgerError("batch not found")
+        issue = MaterialIssue(
+            batch_id=pending.batch_id, material=pending.material or "", unit=pending.unit,
+            quantity=pending.quantity, date=when,
+        )  # fmt: skip
+        lm.MaterialIn(0, issue.batch_id, issue.material, issue.unit, issue.quantity, le.ZERO)
+        return {"material_id": _saved_id(session, issue)}
+    found = next((m for m in karigar.materials if m.id == pending.material_id), None)
+    current = next((m for m in karigar.material_inputs() if m.id == pending.material_id), None)
+    if found is None or current is None:
+        raise le.LedgerError("material not found")
+    lm.check_return(current, pending.quantity)
+    found.returned_quantity = le.money(found.returned_quantity + pending.quantity)
+    session.add(found)
+    return {}
+
+
+def _saved_id(session: Session, row: Batch | CustomerOrder | MaterialIssue) -> int:
     session.add(row)
     session.flush()
     assert row.id is not None
@@ -184,3 +213,16 @@ def _mark_work_day(session: Session, worker_id: int, today: dt.date) -> None:
     ).first()
     if exists is None:
         session.add(WorkDay(worker_id=worker_id, date=today))
+
+
+def settle_material(session: Session, worker_id: int, material_id: int, today: dt.date) -> int:
+    """He says the rest of this material was used in the work: it stops being "out".
+    Returns the karigar's id; raises LedgerError for someone else's or unknown row."""
+    for ledger in load_ledgers(session, worker_id):
+        for m in ledger.materials:
+            if m.id == material_id:
+                m.settled_at = m.settled_at or today
+                session.add(m)
+                session.commit()
+                return ledger.id
+    raise le.LedgerError("material not found")

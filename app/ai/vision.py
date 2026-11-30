@@ -1,4 +1,4 @@
-"""Reads a photo of the contractor's parchi (paper chit) into structured lines.
+"""Reads photos: a contractor's parchi (paper chit), or a page of her own register.
 
 Same contract as text extraction: the model only transcribes what is written; Python
 compares it with her ledger. The photo is processed in memory and never stored.
@@ -9,7 +9,9 @@ from collections.abc import Callable
 from pydantic import BaseModel, Field
 
 from app.ai.extract import AIKeyMissing, ExtractionFailed
-from app.ai.llm import AllProvidersFailed, NoProviderConfigured, get_chain
+from app.ai.llm import AllProvidersFailed, NoProviderConfigured, get_vision_chain
+from app.ai.prompts import build_system_prompt
+from app.schemas import ParsedActions
 
 MAX_IMAGE_BYTES = 8 * 1024 * 1024
 IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"}
@@ -53,7 +55,7 @@ def read_parchi(image: bytes, mime: str, contractors: list[str], items: list[str
     if contractors or items:
         context = f"Her contractors: {', '.join(contractors)}. Her items: {', '.join(items)}."
     try:
-        return get_chain().generate(
+        return get_vision_chain().generate(
             PARCHI_PROMPT.format(context=context), "Read this parchi.", ParchiData, (image, mime)
         )
     except NoProviderConfigured as exc:
@@ -64,3 +66,42 @@ def read_parchi(image: bytes, mime: str, contractors: list[str], items: list[str
 
 def get_parchi_reader() -> ParchiReader:
     return read_parchi
+
+
+# --- Paper khata import: a page of her own register becomes ledger entries ---
+
+MAX_REGISTER_ROWS = 10
+
+REGISTER_PROMPT = """
+THE INPUT IS A PHOTO of a page from the speaker's own paper register (khata), not a
+sentence. Read it with the same rules and event types as above:
+- One action per written entry row, in the order written, at most {limit}. Skip
+  headings, running totals and crossed-out rows.
+- date_said: the date written on the row exactly as written ("12/11", "12 Nov"), else
+  the last date written above it on the page, else null.
+- Names and items in Latin script. Never calculate, never fill in a number that is not
+  written. A field that is not readable is null and goes in missing_fields.
+- What the speaker said about the page (may be empty) tells whose page it is or what
+  the rows are; a row without a name uses the name said there.
+"""
+
+RegisterReader = Callable[[bytes, str, str, list[str], list[str], str], ParsedActions]
+
+
+def read_register(
+    image: bytes, mime: str, said: str, contractors: list[str], items: list[str],
+    mode: str = "karigar",
+) -> ParsedActions:  # fmt: skip
+    system = build_system_prompt(contractors, items, mode)
+    system += REGISTER_PROMPT.format(limit=MAX_REGISTER_ROWS)
+    user = f"What the speaker said about this page: {said}" if said else "Read this page."
+    try:
+        return get_vision_chain().generate(system, user, ParsedActions, (image, mime))
+    except NoProviderConfigured as exc:
+        raise AIKeyMissing from exc
+    except AllProvidersFailed as exc:
+        raise ExtractionFailed from exc
+
+
+def get_register_reader() -> RegisterReader:
+    return read_register

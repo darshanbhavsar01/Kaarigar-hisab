@@ -21,6 +21,7 @@ from app.models import (
     Batch,
     Contractor,
     CustomerOrder,
+    MaterialIssue,
     OrderCost,
     Payment,
     Rejection,
@@ -44,6 +45,10 @@ class Stack(BaseModel):
     asking_field: str = ""
     # She also asked a question in this sentence; it is not answered on the sheet.
     question_skipped: bool = False
+    # "photo": rows read from a register page. Typed answers are then read for the asked
+    # field only (there is no sentence to extract again).
+    source: str = "voice"
+    rows_cut: int = 0  # register rows left out beyond the limit
 
 
 class PendingStack(BaseModel):
@@ -75,13 +80,19 @@ class StackReady:
 StackOutcome = StackAsk | StackReady | Notice
 
 
+CHOICES = ("contractor_id", "order_id", "batch_id", "material_id")
+
+
 def new_stack(
-    text: str, log_id: int, actions: list[ParsedEvent], contractor_id: int | None = None,
+    text: str, log_id: int, actions: list[ParsedEvent], earlier: Draft | None = None,
     mode: str = "karigar",
 ) -> Stack:  # fmt: skip
+    """`earlier`: the draft a typed answer continues. Chips she already tapped on it
+    (contractor, order, batch, material) still hold after the sentence is read again."""
     drafts = [Draft(text=text, event=a, log_id=log_id, mode=mode) for a in actions]
-    if drafts and contractor_id is not None:  # a contractor chip tapped before re-asking
-        drafts[0] = drafts[0].model_copy(update={"contractor_id": contractor_id})
+    if drafts and earlier is not None:
+        tapped = {f: getattr(earlier, f) for f in CHOICES if getattr(earlier, f) is not None}
+        drafts[0] = drafts[0].model_copy(update=tapped)
     return Stack(text=text, log_id=log_id, drafts=drafts)
 
 
@@ -112,8 +123,9 @@ def placeholder(slot: int) -> int:
 
 
 def bases(p: PendingEvent) -> list[int]:
-    """Earlier actions this one builds on (a contractor, batch or order they create)."""
-    ids = (p.contractor_id, p.batch_id, p.order_id)
+    """Earlier actions this one builds on (a contractor, batch, order or material they
+    create)."""
+    ids = (p.contractor_id, p.batch_id, p.order_id, p.material_id)
     return sorted({-i - 1 for i in ids if i is not None and i < 0})
 
 
@@ -136,7 +148,7 @@ def _copy(ledger: ContractorLedger) -> ContractorLedger:
     return dataclasses.replace(
         ledger, batches=list(ledger.batches), returns=list(ledger.returns),
         rejections=list(ledger.rejections), payments=list(ledger.payments),
-        orders=list(ledger.orders), costs=list(ledger.costs),
+        orders=list(ledger.orders), costs=list(ledger.costs), materials=list(ledger.materials),
     )  # fmt: skip
 
 
@@ -162,6 +174,8 @@ def simulate(
                                        order_id=p.order_id))  # fmt: skip
     elif p.kind in {"order_created", "order_cost"}:
         _simulate_order(target, p, when)
+    elif p.kind in {"material_issued", "material_back"}:
+        _simulate_material(target, p, when)
     else:
         assert p.batch_id is not None
         if p.pieces:
@@ -187,6 +201,20 @@ def _simulate_order(buyer: ContractorLedger, p: PendingEvent, when: dt.date) -> 
         assert p.order_id is not None
         buyer.costs.append(OrderCost(order_id=p.order_id, description=p.description or "",
                                      amount=p.amount or ZERO, date=when))  # fmt: skip
+
+
+def _simulate_material(karigar: ContractorLedger, p: PendingEvent, when: dt.date) -> None:
+    assert p.batch_id is not None and p.quantity is not None
+    if p.kind == "material_issued":
+        karigar.materials.append(MaterialIssue(
+            id=placeholder(p.slot), batch_id=p.batch_id, material=p.material or "",
+            quantity=p.quantity, unit=p.unit, date=when,
+        ))  # fmt: skip
+        return
+    for i, m in enumerate(karigar.materials):
+        if m.id == p.material_id:  # a copy, so the real row is never touched
+            back = m.returned_quantity + p.quantity
+            karigar.materials[i] = m.model_copy(update={"returned_quantity": back})
 
 
 def answer(stack: Stack, field: str, value: str) -> Stack:
@@ -215,10 +243,10 @@ def _typed_value(
     field: str, text: str, ledgers: list[ContractorLedger], t: Strings, today: dt.date
 ) -> str | None:
     match field:
-        case "pieces" | "rate" | "amount":
+        case "pieces" | "rate" | "amount" | "quantity":
             found = NUMBER.search(text)
             return found.group(0) if found else None
-        case "item":
+        case "item" | "material":
             return text or None
         case "contractor_id":
             hits = compose.fuzzy_contractors(text, ledgers)

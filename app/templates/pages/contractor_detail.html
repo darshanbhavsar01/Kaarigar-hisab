@@ -61,6 +61,38 @@
   {% endif %}
 </section>
 
+{% if materials %}
+{# Karkhana: material given with his batches. Amber when the work is finished but some
+   material is still out; "the rest was used" stops it counting as out. #}
+<section class="mt-6" aria-labelledby="materials-title">
+  <h2 id="materials-title" class="text-h2 font-semibold">{{ t.materials_title }}</h2>
+  <ul class="mt-3 space-y-3">
+    {% for m in materials %}
+    <li class="rounded-card border {{ 'border-warning' if m.flagged else 'border-border' }} bg-surface p-4">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <p class="text-body font-semibold">{{ m.material }}</p>
+          <p class="text-caption text-text-muted">{{ m.batch }}</p>
+        </div>
+        {% if m.settled %}<span class="text-caption text-text-muted">{{ t.material_used }}</span>{% endif %}
+      </div>
+      <dl class="mt-2 grid grid-cols-3 gap-2 text-caption">
+        <div><dt class="text-text-muted">{{ t.material_given }}</dt><dd class="num text-label font-semibold">{{ m.given }}</dd></div>
+        <div><dt class="text-text-muted">{{ t.material_came_back }}</dt><dd class="num text-label font-semibold">{{ m.back }}</dd></div>
+        <div><dt class="text-text-muted">{{ t.material_left }}</dt><dd class="num text-label font-semibold {{ 'text-warning' if m.flagged }}">{{ m.left }}</dd></div>
+      </dl>
+      {% if m.flagged %}<p class="mt-2 text-label text-warning">{{ m.alert }}</p>{% endif %}
+      {% if m.still_out %}
+      <form method="post" action="/materials/{{ m.id }}/settle" class="mt-3">
+        <button type="submit" class="inline-flex min-h-12 w-full items-center justify-center rounded-btn border border-border text-label font-medium">{{ t.material_settle }}</button>
+      </form>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
 <section class="mt-6" aria-labelledby="payments-title">
   <h2 id="payments-title" class="text-h2 font-semibold">{{ t.payments_title }}</h2>
   {% if d.payments %}

@@ -116,6 +116,7 @@ def test_his_brief(owner: TestClient, session: Session) -> None:
     assert b is not None and b.lines == [
         "Meera Boutique's delivery is in 2 days, 20 pieces left.",
         "Sunita ben still has 20 pieces.",
+        "Farida still has 2 meter of Silk from finished work.",
         "To receive ₹1,520, to pay ₹840.",
     ]
     gu = brief.build("karkhana", ledgers, get_strings("gu"), TODAY)

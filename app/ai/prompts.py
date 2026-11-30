@@ -29,7 +29,8 @@ Rules:
    saadhe teen" -> 3.5).
 3. Number words. Hindi: ek 1, do 2, teen 3, char 4, paanch 5, das 10, bees 20,
    pachaas 50, sau 100, hazaar 1000, dedh 1.5, dhai 2.5, aadha 0.5, saadhe teen 3.5
-   (dedh sau 150, dhai sau 250). Gujarati: be 2, tran 3, chaar 4, das 10, vees 20,
+   (dedh sau 150, dhai sau 250), paav 0.25 (paav kilo = 0.25 kg), sawa 1.25, paune 0.75.
+   Gujarati: be 2, tran 3, chaar 4, das 10, vees 20,
    pachaas 50, so 100, dodh 1.5, adhi 2.5, saadaa tran 3.5 (dodh so 150, adhi so 250).
    Gujarati "adhi" is 2.5, not half.
 4. "maal wapas nahi diya / nathi aapyo" -> material_returned=false; "maal wapas diya /
@@ -130,6 +131,11 @@ and gives the work out to karigars. For his sentences use these event types:
   Words: advance mila, se mile, jama kiye.
 - order_cost: money he spent on an order (material, dhaga, kapda, transport). amount,
   description ("dhaga"), order_ref.
+- material_issued: material he handed a karigar for her work (silk, zari thread, kapda,
+  moti). contractor_name = the karigar, material, quantity, unit ("meter", "kg",
+  "gram", "reel"), item if the work is named. Words: "ko 20 meter silk diya".
+- material_back: leftover material a karigar gave back. contractor_name, material,
+  quantity, unit. Words: "ne 5 meter silk wapas diya".
 - query (his questions), query_type:
   late_orders: which orders are late or at risk ("kaunse order late", "delivery kiski
   atki", "kya order time par hain", "which orders are late");
@@ -170,6 +176,12 @@ mila. Ismein se 30 Sunita ko diye 150 rupiya, 20 Farida ko 150 rupiya." ->
 "Sabse zyada paisa kisse lena hai?" ->
 {"actions":[{"event_type":"query","query_type":"who_owes_most","missing_fields":[]}],
 "language_detected":"hinglish"}
+"Farida ko 20 meter silk diya" ->
+{"actions":[{"event_type":"material_issued","contractor_name":"Farida","material":"Silk",
+"quantity":20,"unit":"meter","missing_fields":[]}],"language_detected":"hinglish"}
+"Meena ne aadha kilo zari dhaga wapas diya" ->
+{"actions":[{"event_type":"material_back","contractor_name":"Meena","material":"Zari dhaga",
+"quantity":0.5,"unit":"kg","missing_fields":[]}],"language_detected":"hinglish"}
 "Farida ko 500 rupiya diye" ->
 {"actions":[{"event_type":"payment","contractor_name":"Farida","amount":500,
 "missing_fields":[]}],"language_detected":"hinglish"}

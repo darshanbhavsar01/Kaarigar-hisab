@@ -24,6 +24,7 @@ app/
     alerts.py             # rate_cut, unreturned_rejection, fair_wage
     verify.py             # which batches a contractor agreed to (verified / changed)
     orders.py             # karkhana: order progress, margin, delivery risk, lena / dena
+    materials.py          # karkhana: material out with a batch, unreturned on finished work
     munim.py              # Aaj Ka Munim rules: work out > 5 days, overdue bills, links
                           #   unanswered > 3 days, karigar ranking, 30-day profit
   ai/
@@ -32,7 +33,8 @@ app/
     extract.py            # LLM chain -> ParsedEvent; clarify questions
     prompts.py            # system prompt + few-shot examples (gu/hi/hinglish)
     tts.py                # Gemini TTS / Cloud TTS failover, WAV, memory + disk cache
-    vision.py             # parchi photo -> ParchiData (Gemini vision via the same chain)
+    vision.py             # parchi photo -> ParchiData; register page -> ParsedActions
+                          #   (Gemini vision, longer photo time limits; Groq cannot read images)
     stt.py                # browser audio -> 16 kHz FLAC (PyAV) -> Gemini, then Groq Whisper
   services/
     ledger_view.py        # DB rows -> ledger inputs -> view models (no maths in routes)
@@ -97,6 +99,7 @@ README.md
 | Payment | id, contractor_id, amount, deduction_amount, deduction_reason?, deduction_agreed, date, order_id? (a buyer's advance or settlement) |
 | CustomerOrder | id, worker_id, buyer_id, item, quantity, sell_rate, due_date, created_at, closed_at? |
 | OrderCost | id, order_id, description, amount, date |
+| MaterialIssue | id, batch_id, material, quantity, unit, returned_quantity, date, settled_at? (rest used) |
 | WorkDay | id, worker_id, date (for fair-wage denominator; auto-marked on any event) |
 | VoiceLog | id, worker_id, raw_text, parsed_json, event_type, confirmed (bool), source? (wispr = dictated or typed / browser_audio), stt_ms?, created_at |
 | IncomeProof | id, worker_id, code, start, end, total, working_days, created_at |
@@ -111,9 +114,12 @@ The model returns `ParsedActions {actions: list[ParsedEvent] (at most 6, in spok
 language_detected}`; a bare single event is wrapped, so older fixtures still validate.
 Each `ParsedEvent` (Pydantic, every field optional except `event_type`):
 ```
-event_type: Literal["material_received","work_returned","rejected","payment","query","unknown"]
+event_type: Literal["material_received","work_returned","rejected","payment","query","unknown",
+                    karkhana: "order_created","work_given","payment_received","order_cost",
+                    "material_issued","material_back"]
 contractor_name, item, pieces, rejected_pieces, rate_per_piece, amount,
 deduction_amount, deduction_reason, material_returned,
+buyer_name, order_ref, due_said, description, material, quantity, unit (karkhana),
 query_type (due | earnings_month | top_rejection | who_owes_most; karkhana also
             late_orders | profit_month | best_karigar),
 date_said ("kal", "parso", "10 Dec", copied verbatim),
@@ -124,7 +130,8 @@ reject"). Numbers are floats in the LLM schema and become `Decimal` via `str()` 
 any ledger use. Names and items always come back in Latin script so fuzzy matching works
 for Devanagari and Gujarati input. Recorded real outputs live in `tests/fixtures/extract/`
 (single events), `tests/fixtures/extract_multi/` (several events, spoken dates),
-`tests/fixtures/extract_karkhana/` and `tests/fixtures/extract_munim/` (his questions).
+`tests/fixtures/extract_karkhana/`, `tests/fixtures/extract_munim/` (his questions) and
+`tests/fixtures/extract_khata/` (material sentences and a register page photo).
 `app/services/dates.py` turns `date_said` into a date in Python (word lists in
 `app/i18n/date_words.py`); anything unclear or in the future asks "Kaunsa din?".
 
@@ -200,6 +207,16 @@ arrives in the composer box like typing.
    tap, and an overdue bill with no live link offers "send bill" instead. Questions
    reach `services/queries.py`, which hands his book's questions to
    `services/munim_answers.py`.
+10. Paper khata import: `GET /khata` -> `POST /compose/khata` (photo + optional words
+    about the page). `ai/vision.read_register` returns the same `ParsedActions` as a
+    sentence; at most 10 rows go into one `Stack` (`source="photo"`), so the questions,
+    the stacked confirm sheet and `apply_many` are the ones a sentence uses. The photo is
+    never stored; `VoiceLog` keeps "[khata photo] ..." and the parsed rows.
+11. Material per batch (karkhana): `material_issued` / `material_back` resolve in
+    `karkhana_compose.py` to one of his open batches (one made earlier in the same
+    sentence first; two candidates -> ask). Finished work with material still out is
+    amber on his Home, in the brief and on the karigar's page;
+    `POST /materials/{id}/settle` marks the rest as used.
 
 ## Testing
 - Ledger and alerts: pure unit tests, table-driven, including the seed ₹640 case,

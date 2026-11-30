@@ -14,11 +14,13 @@ from app.i18n import Strings, format_date, speech_strings
 from app.i18n.numbers import format_inr, format_percent
 from app.ledger import alerts as al
 from app.ledger import engine as le
+from app.ledger import materials as lm
 from app.ledger import orders as lo
 from app.models import (
     Batch,
     Contractor,
     CustomerOrder,
+    MaterialIssue,
     OrderCost,
     Payment,
     Rejection,
@@ -49,6 +51,8 @@ class ContractorLedger:
     # Buyers only (karkhana mode): their orders and the costs booked on them.
     orders: list[CustomerOrder] = field(default_factory=list)
     costs: list[OrderCost] = field(default_factory=list)
+    # Karigars only: material given out with their batches.
+    materials: list[MaterialIssue] = field(default_factory=list)
 
     @property
     def id(self) -> int:
@@ -87,6 +91,13 @@ class ContractorLedger:
             for b in self.batches
         ]  # fmt: skip
 
+    def material_inputs(self) -> list[lm.MaterialIn]:
+        return [
+            lm.MaterialIn(m.id or 0, m.batch_id, m.material, m.unit, m.quantity,
+                          m.returned_quantity, m.settled_at is not None)
+            for m in self.materials
+        ]  # fmt: skip
+
     def payment_inputs(self) -> list[le.PaymentIn]:
         return [
             le.PaymentIn(self.id, p.amount, p.date, p.deduction_amount, p.deduction_agreed)
@@ -109,6 +120,10 @@ def load_ledgers(session: Session, worker_id: int) -> list[ContractorLedger]:
         by_batch[r.batch_id].returns.append(r)
     for r in session.exec(select(Rejection).where(col(Rejection.batch_id).in_(list(by_batch)))):
         by_batch[r.batch_id].rejections.append(r)
+    for m in session.exec(
+        select(MaterialIssue).where(col(MaterialIssue.batch_id).in_(list(by_batch)))
+    ):
+        by_batch[m.batch_id].materials.append(m)
     for p in session.exec(select(Payment).where(col(Payment.contractor_id).in_(list(ledgers)))):
         ledgers[p.contractor_id].payments.append(p)
     _load_orders(session, ledgers)

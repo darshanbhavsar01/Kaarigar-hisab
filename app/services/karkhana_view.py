@@ -9,9 +9,10 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from decimal import Decimal
 
-from app.i18n import Strings, speech_strings
-from app.i18n.numbers import format_inr
+from app.i18n import Strings, format_date, speech_strings
+from app.i18n.numbers import format_inr, format_qty
 from app.ledger import engine as le
+from app.ledger import materials as lm
 from app.ledger import orders as lo
 from app.schemas import ActivityRow
 from app.services import speech
@@ -121,6 +122,7 @@ class KarkhanaHome:
     at_risk: list[OrderSummary]
     recent: list[ActivityRow]
     speech: str = ""
+    materials: list["MaterialRow"] = field(default_factory=list)
 
 
 def buyer_dues(ledgers: list[ContractorLedger]) -> dict[int, Decimal]:
@@ -147,7 +149,8 @@ def karkhana_home(
     risky = [o for o in all_orders(ledgers, today) if o.risk != "on_track"]
     ts = speech_strings(t)
     said = ts["say_lena_dena"].format(lena=speech.money(lena, ts), dena=speech.money(dena, ts))
-    return KarkhanaHome(name, lena, dena, risky, recent_activity(ledgers, t)[:6], said)
+    return KarkhanaHome(name, lena, dena, risky, recent_activity(ledgers, t)[:6], said,
+                        unreturned_materials(ledgers, t))  # fmt: skip
 
 
 def recent_activity(ledgers: list[ContractorLedger], t: Strings) -> list[ActivityRow]:
@@ -268,3 +271,48 @@ def buyer_cards(ledgers: list[ContractorLedger], query: str = "") -> list[BuyerC
         if x.kind == "buyer" and wanted in x.contractor.name.casefold()
     ]
     return sorted(cards, key=lambda c: (-c.due, c.name))
+
+
+@dataclass(frozen=True)
+class MaterialRow:
+    """Material given with one batch: how much went out, came back, is still out."""
+
+    id: int
+    karigar: str
+    karigar_id: int
+    material: str
+    given: str  # "20 meter"
+    back: str
+    left: str
+    batch: str  # "Aari embroidery · 24 Nov"
+    flagged: bool  # the batch is finished but some material is still out (amber)
+    settled: bool
+    still_out: bool  # some is neither back nor marked as used
+    alert: str = ""
+
+
+def _qty(amount: Decimal, unit: str) -> str:
+    return f"{format_qty(amount)} {unit}".strip()
+
+
+def material_rows(x: ContractorLedger, t: Strings) -> list[MaterialRow]:
+    batches = {b.id: b for b in x.batch_inputs()}
+    flagged = {m.id for m in lm.unreturned(x.material_inputs(), batches)}
+    rows = []
+    for m in x.material_inputs():
+        b = batches[m.batch_id]
+        left = _qty(lm.outstanding(m), m.unit)
+        when = format_date(b.on, t["_lang"])
+        alert = t["material_alert"].format(karigar=x.contractor.name, left=left,
+                                           material=m.material, item=b.item, date=when)  # fmt: skip
+        rows.append(MaterialRow(
+            m.id, x.contractor.name, x.id, m.material, _qty(m.quantity, m.unit),
+            _qty(m.returned, m.unit), left, f"{b.item} · {when}", m.id in flagged, m.settled,
+            lm.outstanding(m) > 0, alert,
+        ))  # fmt: skip
+    return rows
+
+
+def unreturned_materials(ledgers: list[ContractorLedger], t: Strings) -> list[MaterialRow]:
+    """Every karigar's flagged material, for his Home and the morning brief."""
+    return [r for x in ledgers if x.kind == "karigar" for r in material_rows(x, t) if r.flagged]

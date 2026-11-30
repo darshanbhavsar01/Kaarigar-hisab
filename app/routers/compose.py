@@ -14,6 +14,13 @@ from fastapi.responses import HTMLResponse, Response
 
 from app.ai.extract import AIKeyMissing, ExtractionFailed, Extractor, get_extractor
 from app.ai.stt import MAX_AUDIO_BYTES, SttFailed, SttKeyMissing, Transcribe, get_transcriber
+from app.ai.vision import (
+    IMAGE_TYPES,
+    MAX_IMAGE_BYTES,
+    MAX_REGISTER_ROWS,
+    RegisterReader,
+    get_register_reader,
+)
 from app.config import get_settings
 from app.db import DbSession
 from app.i18n import get_strings
@@ -31,9 +38,13 @@ router = APIRouter(prefix="/compose")
 CurrentWorker = Annotated[Worker, Depends(current_worker)]
 ExtractorDep = Annotated[Extractor, Depends(get_extractor)]
 TranscribeDep = Annotated[Transcribe, Depends(get_transcriber)]
+RegisterDep = Annotated[RegisterReader, Depends(get_register_reader)]
 EVENT_TYPES = {"material_received", "work_returned", "rejected", "payment"}
 # His book also has orders, buyers' money and order costs.
-KARKHANA_TYPES = EVENT_TYPES | {"order_created", "work_given", "payment_received", "order_cost"}
+KARKHANA_TYPES = EVENT_TYPES | {
+    "order_created", "work_given", "payment_received", "order_cost", "material_issued",
+    "material_back",
+}  # fmt: skip
 
 
 @dataclass(frozen=True)
@@ -88,13 +99,19 @@ def _render_outcome(
                           draft=tokens.sign_stack(asking), heard=heard)  # fmt: skip
         case stack.StackReady(steps=steps, final=final):
             pending = PendingStack(log_id=current.log_id, items=[s.pending for s in steps])
-            note = t["question_skipped"] if current.question_skipped else None
+            note = _sheet_note(current, t)
             token = tokens.sign_pending(pending)
             view = build_confirm(steps, t, lang, token, current.text, note=note, final=final)
             return render(request, "partials/confirm_sheet.html", lang, c=view, heard=heard)
         case compose.Notice() as notice:
             return render(request, "partials/compose_notice.html", lang, text=notice.text,
                           severity=notice.severity)  # fmt: skip
+
+
+def _sheet_note(current: Stack, t: dict[str, str]) -> str | None:
+    if current.rows_cut:
+        return t["khata_rows_cut"].format(n=MAX_REGISTER_ROWS, cut=current.rows_cut)
+    return t["question_skipped"] if current.question_skipped else None
 
 
 def _names_items(ledgers: list[ContractorLedger]) -> tuple[list[str], list[str]]:
@@ -109,7 +126,7 @@ def _process(
     """One sentence, typed, dictated or transcribed, through the same pipeline."""
     previous = tokens.read_stack(draft) if draft else None
     ledgers = load_ledgers(session, _wid(worker))
-    if previous is not None and len(previous.drafts) > 1:
+    if previous is not None and (len(previous.drafts) > 1 or previous.source == "photo"):
         # An answer to one of several actions is read for that field only; extracting
         # the whole sentence again could reorder or merge the actions.
         t = get_strings(worker.language)
@@ -129,8 +146,8 @@ def _process(
         _record(session, worker, full, None, heard)
         return _notice(request, worker, "err_say_again", "warning")
     log_id = _record(session, worker, full, parsed, heard)
-    chosen = previous.drafts[0].contractor_id if previous and previous.drafts else None
-    current = stack.new_stack(full, log_id, _events(parsed, worker.mode), chosen, worker.mode)
+    earlier = previous.drafts[0] if previous and previous.drafts else None
+    current = stack.new_stack(full, log_id, _events(parsed, worker.mode), earlier, worker.mode)
     return _start(request, worker, session, current, parsed, ledgers, heard)
 
 
@@ -201,6 +218,34 @@ def submit_audio(
         return _notice(request, worker, "err_say_again", "warning")
     heard = Heard("browser_audio", round((time.perf_counter() - started) * 1000), text)
     return _process(request, worker, session, extractor, text, draft, heard)
+
+
+@router.post("/khata", response_class=HTMLResponse)
+def khata(
+    request: Request, worker: CurrentWorker, session: DbSession, reader: RegisterDep,
+    photo: UploadFile, said: Annotated[str, Form()] = "",
+) -> HTMLResponse:  # fmt: skip
+    """A photo of her register page -> the same questions and stacked confirm sheet as a
+    sentence (at most 10 rows). The photo is only held in memory for this request."""
+    data = photo.file.read(MAX_IMAGE_BYTES + 1)
+    if photo.content_type not in IMAGE_TYPES or not data or len(data) > MAX_IMAGE_BYTES:
+        return _notice(request, worker, "parchi_bad_file", "warning")
+    said = " ".join(said.split())[:300]
+    ledgers = load_ledgers(session, _wid(worker))
+    try:
+        parsed = reader(data, photo.content_type, said, *_names_items(ledgers), worker.mode)
+    except AIKeyMissing:
+        return _notice(request, worker, "ai_key_missing", "warning")
+    except ExtractionFailed:
+        return _notice(request, worker, "err_say_again", "warning")
+    log_id = _record(session, worker, f"[khata photo] {said}".strip(), parsed, Heard("photo"))
+    rows = _events(parsed, worker.mode)
+    if not rows:
+        return _notice(request, worker, "khata_nothing", "warning")
+    current = stack.new_stack(said, log_id, rows[:MAX_REGISTER_ROWS], None, worker.mode)
+    cut = max(len(rows) - MAX_REGISTER_ROWS, 0)
+    current = current.model_copy(update={"source": "photo", "rows_cut": cut})
+    return _render_outcome(request, worker, current, ledgers)
 
 
 @router.post("/answer", response_class=HTMLResponse)

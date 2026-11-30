@@ -32,6 +32,8 @@ class Draft(BaseModel):
     log_id: int
     contractor_id: int | None = None  # set when she taps a contractor chip
     order_id: int | None = None  # karkhana: set when he taps an order chip
+    batch_id: int | None = None  # karkhana: which batch material went out with
+    material_id: int | None = None  # karkhana: which material came back
     mode: str = "karigar"  # whose book: "karigar" (hers) or "karkhana" (his)
 
 
@@ -39,8 +41,9 @@ class PendingEvent(BaseModel):
     """A fully resolved event, carried in the signed confirm token until she says yes."""
 
     kind: Literal[
-        "material_received", "work_returned", "rejected", "payment", "order_created", "order_cost"
-    ]
+        "material_received", "work_returned", "rejected", "payment", "order_created",
+        "order_cost", "material_issued", "material_back",
+    ]  # fmt: skip
     log_id: int
     contractor_id: int | None = None
     new_contractor: str | None = None
@@ -61,6 +64,10 @@ class PendingEvent(BaseModel):
     order_id: int | None = None  # batch, payment or cost linked to an order
     due: dt.date | None = None  # order_created: delivery day
     description: str | None = None  # order_cost
+    material: str | None = None  # material_issued / material_back
+    quantity: Decimal | None = None
+    unit: str = ""
+    material_id: int | None = None  # material_back: the issue it returns to
 
 
 @dataclass(frozen=True)
@@ -90,8 +97,9 @@ class Notice:
 Outcome = Ask | Ready | Notice
 ANSWER_FIELDS = {
     "contractor_id", "pieces", "rate", "item", "material_returned", "amount", "date", "due",
-    "order_id",
+    "order_id", "batch_id", "material_id", "quantity", "material",
 }  # fmt: skip
+ID_FIELDS = {"contractor_id", "order_id", "batch_id", "material_id"}
 
 
 def to_money(value: float) -> Decimal:
@@ -268,20 +276,21 @@ def apply_answer(draft: Draft, field: str, value: str) -> Draft:
     """A tapped chip fills exactly the field that was asked. Raises ValueError if invalid."""
     if field not in ANSWER_FIELDS:
         raise ValueError(field)
-    if field in {"contractor_id", "order_id"}:
+    if field in ID_FIELDS:
         return draft.model_copy(update={field: int(value)})
     update: dict[str, object]
     try:
         match field:
             case "pieces":
                 update = {"pieces": _positive_int(value)}
-            case "rate" | "amount":
+            case "rate" | "amount" | "quantity":
                 number = Decimal(value)
                 if number <= 0:
                     raise ValueError(value)
-                update = {"rate_per_piece" if field == "rate" else "amount": float(number)}
-            case "item":
-                update = {"item": value.strip()[:60] or None}
+                key = {"rate": "rate_per_piece"}.get(field, field)
+                update = {key: float(number)}
+            case "item" | "material":
+                update = {field: value.strip()[:60] or None}
             case "date":
                 update = {"date_said": dt.date.fromisoformat(value).isoformat()}
             case "due":

@@ -17,6 +17,7 @@ EventType = Literal[
     "material_received", "work_returned", "rejected", "payment", "query", "unknown",
     # Karkhana mode (a workshop owner's book)
     "order_created", "work_given", "payment_received", "order_cost",
+    "material_issued", "material_back",
 ]  # fmt: skip
 QueryType = Literal[
     "due", "earnings_month", "top_rejection", "who_owes_most",
@@ -55,6 +56,9 @@ class ParsedEvent(BaseModel):
         None, description='karkhana: delivery day as said ("15 Dec tak", "parso tak")'
     )
     description: str | None = Field(None, description="karkhana order_cost: what it was for")
+    material: str | None = Field(None, description='karkhana: material given or back ("silk")')
+    quantity: float | None = Field(None, description="karkhana: how much material (20)")
+    unit: str | None = Field(None, description='karkhana: unit as said ("meter", "kg")')
     date_said: str | None = Field(
         None, description='day exactly as said ("kal", "parso", "10 Dec", "somvar"), else null'
     )

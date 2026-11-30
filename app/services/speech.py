@@ -5,7 +5,7 @@ from decimal import Decimal
 from typing import TYPE_CHECKING
 
 from app.i18n import Strings
-from app.i18n.numbers import format_percent, speak_inr, words_en_in
+from app.i18n.numbers import format_percent, format_qty, speak_inr, words_en_in
 
 if TYPE_CHECKING:  # compose imports ledger_view, which imports this module
     from app.services.compose import PendingEvent
@@ -37,6 +37,10 @@ def confirm(p: "PendingEvent", name: str, ts: Strings, ask: bool = True) -> str:
         parts.append(said)
     elif p.kind == "order_cost":
         parts.append(ts["say_cost"].format(amount=money(p.amount or Decimal(0), ts)))
+    elif p.kind in {"material_issued", "material_back"}:
+        key = "say_material_issued" if p.kind == "material_issued" else "say_material_back"
+        quantity = f"{format_qty(p.quantity or Decimal(0))} {p.unit}".strip()
+        parts.append(ts[key].format(karigar=name, quantity=quantity, material=p.material))
     elif p.kind == "material_received":
         rate = money(p.rate or Decimal(0), ts)
         parts.append(ts["say_received"].format(contractor=name, pieces=p.pieces, item=p.item,

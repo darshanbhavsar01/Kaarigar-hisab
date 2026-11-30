@@ -514,4 +514,47 @@ STRINGS: dict[str, str] = {
     "say_owes_most": "{name} owes you the most: {amount}.",
     "say_buyer_owes": "To receive from {name}: {amount}.",
     "say_karigar_owed": "To pay {name}: {amount}.",
+    # Phase 13: paper khata import, material given per batch
+    "khata_title": "Old register from a photo",
+    "khata_help": (
+        "Take a photo of one page of your register. Up to 10 rows become "
+        "entries; you check each one before it is saved."
+    ),
+    "khata_photo": "Photo of the page",
+    "khata_said": "Anything about this page? (optional)",
+    "khata_said_example": "This is Rameshbhai's page, from November",
+    "khata_read": "Read the page",
+    "khata_reading": "Reading...",
+    "khata_private": "The photo is not kept. Only the rows you confirm are saved.",
+    "khata_nothing": "No entries could be read on this page. Try a clearer photo.",
+    "khata_rows_cut": (
+        "Only the first {n} rows are here; {cut} more were left out. Take "
+        "another photo for the rest."
+    ),
+    "err_no_batch_for_material": "No karigar has open work to give material with.",
+    "ask_which_batch": "With which work?",
+    "ask_material_name": "Which material?",
+    "ask_material_qty": "How much material?",
+    "err_no_material_out": "No material is out with a karigar right now.",
+    "ask_which_material": "Which material came back?",
+    "ask_material_back_qty": "How much came back?",
+    "err_material_too_much": "Only {n} {unit} of {material} is out.",
+    "title_material_issued": "Material given",
+    "title_material_back": "Material back",
+    "label_material_out": "given",
+    "label_material_in": "back",
+    "say_material_issued": "{quantity} of {material} given to {karigar}.",
+    "say_material_back": "{karigar} gave back {quantity} of {material}.",
+    "material_alert": (
+        "{karigar} still has {left} of {material} from the {item} work of "
+        "{date}, and that work is finished."
+    ),
+    "brief_material": "{name} still has {left} of {material} from finished work.",
+    "materials_title": "Material",
+    "materials_out_title": "Material not back",
+    "material_used": "Rest used",
+    "material_given": "Given",
+    "material_came_back": "Back",
+    "material_left": "Still out",
+    "material_settle": "The rest was used",
 }

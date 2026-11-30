@@ -75,6 +75,14 @@ def parchi_check(
     return _parchi_page(request, worker, session, result=result, error=error)
 
 
+# --- Paper khata import (the photo goes to POST /compose/khata) ---
+
+
+@router.get("/khata", response_class=HTMLResponse)
+def khata_form(request: Request, worker: CurrentWorker) -> HTMLResponse:
+    return render(request, "pages/khata.html", worker.language, nav="home")
+
+
 # --- Aamdani Pramaan (income proof) ---
 
 
