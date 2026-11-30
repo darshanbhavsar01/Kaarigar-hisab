@@ -24,6 +24,8 @@ app/
     alerts.py             # rate_cut, unreturned_rejection, fair_wage
     verify.py             # which batches a contractor agreed to (verified / changed)
     orders.py             # karkhana: order progress, margin, delivery risk, lena / dena
+    munim.py              # Aaj Ka Munim rules: work out > 5 days, overdue bills, links
+                          #   unanswered > 3 days, karigar ranking, 30-day profit
   ai/
     providers.py          # Gemini and Groq clients -> JSON text; quota vs other errors
     llm.py                # failover chain: keys x models, cooldown on 429, total budget
@@ -42,10 +44,13 @@ app/
     karkhana_compose.py   # his sentences: orders, work given, money in, costs, order links
     karkhana_view.py      # his Home (lena / dena), orders, order detail, buyers
     bill.py               # order bill PDF with a UPI QR (not a tax invoice)
+    brief.py              # morning brief: sentences from ledger numbers (screen + Suno)
+    vasooli.py            # vasooli queue: who to remind, polite WhatsApp text, /p link
+    munim_answers.py      # his questions: late orders, profit, best karigar, who owes most
     confirm_view.py       # PendingEvent -> confirm sheet rows + alerts it would trigger
     tokens.py             # signed, expiring draft / pending tokens (itsdangerous)
     speech.py             # spoken sentences from ledger numbers (read-back, Suno)
-    queries.py            # answers to due / earnings / top-rejection questions
+    queries.py            # answers to due / earnings / top-rejection / who-owes-most
     earnings.py           # rolling 7/30-day earnings + fair-wage comparison
     pin.py                # PIN hashing + wrong-try lockout
     parchi.py             # parchi photo lines vs her ledger
@@ -108,7 +113,9 @@ Each `ParsedEvent` (Pydantic, every field optional except `event_type`):
 ```
 event_type: Literal["material_received","work_returned","rejected","payment","query","unknown"]
 contractor_name, item, pieces, rejected_pieces, rate_per_piece, amount,
-deduction_amount, deduction_reason, material_returned, query_type,
+deduction_amount, deduction_reason, material_returned,
+query_type (due | earnings_month | top_rejection | who_owes_most; karkhana also
+            late_orders | profit_month | best_karigar),
 date_said ("kal", "parso", "10 Dec", copied verbatim),
 missing_fields: list[str], language_detected, confidence: float
 ```
@@ -116,7 +123,8 @@ missing_fields: list[str], language_detected, confidence: float
 reject"). Numbers are floats in the LLM schema and become `Decimal` via `str()` before
 any ledger use. Names and items always come back in Latin script so fuzzy matching works
 for Devanagari and Gujarati input. Recorded real outputs live in `tests/fixtures/extract/`
-(single events) and `tests/fixtures/extract_multi/` (several events, spoken dates).
+(single events), `tests/fixtures/extract_multi/` (several events, spoken dates),
+`tests/fixtures/extract_karkhana/` and `tests/fixtures/extract_munim/` (his questions).
 `app/services/dates.py` turns `date_said` into a date in Python (word lists in
 `app/i18n/date_words.py`); anything unclear or in the future asks "Kaunsa din?".
 
@@ -186,6 +194,12 @@ arrives in the composer box like typing.
    `GET /orders`, `GET /orders/{id}` (progress, margin, risk), `GET /orders/{id}/bill.pdf`,
    `POST /orders/{id}/send` (a `ShareLink` with `kind="bill"`; the buyer agrees and pays
    from `/p/{id}` like a statement). `/contractors?kind=karigar|buyer` lists his people.
+9. Aaj Ka Munim: `GET /` puts the morning brief (`services/brief.py`) at the top of both
+   Homes; it plays once a day by itself (a `brief_day` cookie), then only on Suno.
+   `GET /vasooli` lists reminders (`services/vasooli.py`); each opens WhatsApp only on
+   tap, and an overdue bill with no live link offers "send bill" instead. Questions
+   reach `services/queries.py`, which hands his book's questions to
+   `services/munim_answers.py`.
 
 ## Testing
 - Ledger and alerts: pure unit tests, table-driven, including the seed ₹640 case,

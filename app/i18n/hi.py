@@ -433,4 +433,58 @@ STRINGS: dict[str, str] = {
     "event_paid_to": "{karigar} को {amount} दिए",
     "event_order": "{buyer} का ऑर्डर: {quantity} {item}",
     "event_paid_by": "{buyer} से {amount} मिले",
+    # Phase 12: Aaj Ka Munim (brief, vasooli queue, business questions)
+    "brief_title": "आज का मुनीम",
+    "brief_due": "{name} के {amount} बाकी हैं।",
+    "brief_due_since": "{name} के {amount} बाकी हैं; आखिरी पेमेंट {days} दिन पहले।",
+    "brief_more_due": "और {n} लोगों के पैसे बाकी हैं।",
+    "brief_settled": "{names} का हिसाब साफ़ है।",
+    "brief_late": "{buyer} का ऑर्डर {days} दिन लेट है, {short} पीस बाकी।",
+    "brief_due_today": "{buyer} की डिलीवरी आज है, {short} पीस बाकी।",
+    "brief_due_tomorrow": "{buyer} की डिलीवरी कल है, {short} पीस बाकी।",
+    "brief_due_soon": "{buyer} की डिलीवरी {days} दिन में है, {short} पीस बाकी।",
+    "brief_holding": "{name} के पास {pieces} पीस बाकी हैं।",
+    "brief_on_track": "सारे {n} ऑर्डर समय पर हैं।",
+    "vasooli_open": "याद दिलाना है: {n}",
+    "vasooli_title": "वसूली",
+    "vasooli_sub": "हर एक के लिए विनम्र मैसेज तैयार है। आप टैप करेंगे तभी जाएगा।",
+    "vasooli_empty": "आज किसी को याद दिलाने की ज़रूरत नहीं।",
+    "vasooli_send": "WhatsApp पर याद दिलाओ",
+    "vasooli_due_reason": "{amount} बाकी · आखिरी पेमेंट {days} दिन पहले",
+    "vasooli_never_paid": "{amount} बाकी · अभी तक कोई पेमेंट नहीं",
+    "vasooli_bill_reason": "{amount} लेने हैं · डिलीवरी {days} दिन पहले थी",
+    "vasooli_work_reason": "{item} के {pieces} पीस {days} दिन से बाहर",
+    "vasooli_link_reason": "{days} दिन पहले हिसाब भेजा, अभी जवाब नहीं",
+    "remind_due": (
+        "नमस्ते {name}, एक याद: हमारे हिसाब में {amount} बाकी हैं। जब हो सके भेज दीजिए। धन्यवाद, {sender}"
+    ),
+    "remind_bill": (
+        "नमस्ते {name}, {quantity} {item} के ऑर्डर के {amount} बाकी हैं। जब हो "
+        "सके भेज दीजिए। धन्यवाद, {sender}"
+    ),
+    "remind_work": (
+        "नमस्ते {name}, {date} को दिए {item} के {pieces} पीस कब तक तैयार होंगे? धन्यवाद, {sender}"
+    ),
+    "remind_link": (
+        "नमस्ते {name}, {days} दिन पहले हिसाब भेजा था: {link} समय मिले तो एक बार "
+        "देख लीजिए। धन्यवाद, {sender}"
+    ),
+    "remind_link_part": "हिसाब यहाँ है: {link}",
+    "q_late_title": "ध्यान देने वाले ऑर्डर",
+    "q_no_late": "सारे ऑर्डर समय पर हैं।",
+    "say_late_orders": "{n} ऑर्डर पर ध्यान देना है।",
+    "q_profit_title": "मुनाफ़ा, पिछले 30 दिन (अंदाज़ा)",
+    "q_profit_line": "{buyer} · {item}: {profit}",
+    "q_profit_note": "अंदाज़ा: कारीगरों के पास के पीस की मज़दूरी भी गिनी है।",
+    "q_no_orders": "पिछले 30 दिन में कोई ऑर्डर नहीं।",
+    "say_profit_month": "पिछले 30 दिन के {n} ऑर्डर पर अंदाज़न मुनाफ़ा {amount}।",
+    "q_best_title": "सबसे भरोसेमंद कारीगर",
+    "q_best_line": "{name}: समय पर {on_time}, रिजेक्ट {reject}",
+    "q_no_karigar_data": "अभी कहने के लिए पूरा काम वापस नहीं आया।",
+    "say_best_karigar": "सबसे भरोसेमंद {name} हैं: समय पर {on_time}, रिजेक्ट {reject}।",
+    "q_owes_most_title": "सबसे ज़्यादा बाकी",
+    "q_nobody_owes": "अभी किसी के पैसे बाकी नहीं।",
+    "say_owes_most": "सबसे ज़्यादा {name} के बाकी हैं: {amount}।",
+    "say_buyer_owes": "{name} से {amount} लेने हैं।",
+    "say_karigar_owed": "{name} को {amount} देने हैं।",
 }

@@ -9,9 +9,18 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from app.db import DbSession
 from app.i18n import LANGUAGES, get_strings
 from app.ledger.engine import ZERO
-from app.models import Worker
+from app.models import Worker, utcnow
 from app.seed import reset_demo
-from app.services import dictionary, karkhana_view, ledger_view, sharing, trust_view, upi
+from app.services import (
+    brief,
+    dictionary,
+    karkhana_view,
+    ledger_view,
+    sharing,
+    trust_view,
+    upi,
+    vasooli,
+)
 from app.services.earnings import earnings_view
 from app.web import current_worker, forget_worker, remember_worker, render
 
@@ -26,21 +35,38 @@ def _wid(worker: Worker) -> int:
 
 @router.get("/", response_class=HTMLResponse)
 def home(request: Request, worker: CurrentWorker, session: DbSession) -> HTMLResponse:
-    t = get_strings(worker.language)
+    t, today = get_strings(worker.language), dt.date.today()
     trust = trust_view.home_trust(session, _wid(worker), t)
+    ledgers = ledger_view.load_ledgers(session, _wid(worker))
+    morning = brief.build(worker.mode, ledgers, t, today)
+    played = request.cookies.get(brief.COOKIE)
+    autoplay = morning is not None and brief.should_autoplay(played, today)
+    to_chase = len(vasooli.queue(session, worker, t, lambda pid: pid, utcnow()))
+    common = {"nav": "home", "trust": trust, "today": today, "brief": morning,
+              "autoplay": autoplay, "to_chase": to_chase}  # fmt: skip
     if worker.mode == "karkhana":
-        ledgers = ledger_view.load_ledgers(session, _wid(worker))
-        view = karkhana_view.karkhana_home(ledgers, worker.name, t, dt.date.today())
-        response = render(request, "pages/karkhana_home.html", worker.language, nav="home",
-                          view=view, trust=trust, today=dt.date.today())  # fmt: skip
-        sharing.mark_replies_seen(session, trust.unseen)
-        return response
-    view = ledger_view.home_view(session, _wid(worker), worker.name, t)
-    response = render(request, "pages/home.html", worker.language, nav="home", view=view,
-                      trust=trust, today=dt.date.today())  # fmt: skip
+        view = karkhana_view.karkhana_home(ledgers, worker.name, t, today)
+        response = render(request, "pages/karkhana_home.html", worker.language, view=view, **common)
+    else:
+        view = ledger_view.home_view(session, _wid(worker), worker.name, t)
+        response = render(request, "pages/home.html", worker.language, view=view, **common)
+    if autoplay:
+        response.set_cookie(brief.COOKIE, today.isoformat(), max_age=2 * 86400, httponly=True,
+                            samesite="lax")  # fmt: skip
     # The reply toast shows once; the reply stays in the list below.
     sharing.mark_replies_seen(session, trust.unseen)
     return response
+
+
+@router.get("/vasooli", response_class=HTMLResponse)
+def vasooli_queue(request: Request, worker: CurrentWorker, session: DbSession) -> HTMLResponse:
+    t = get_strings(worker.language)
+
+    def url(public_id: str) -> str:
+        return str(request.url_for("public_parchi", public_id=public_id))
+
+    rows = vasooli.queue(session, worker, t, url, utcnow())
+    return render(request, "pages/vasooli.html", worker.language, nav="home", rows=rows)
 
 
 @router.get("/contractors", response_class=HTMLResponse)

@@ -220,8 +220,9 @@ def _seed_orders(session: Session, owner_id: int, ids: dict[str, int], today: dt
                   rate_per_piece=D("2.50"), date=d, order_id=meera.id)  # fmt: skip
     farida_aari = Batch(contractor_id=farida, item="Aari embroidery", pieces_in=20,
                         rate_per_piece=D("3.00"), date=d, order_id=meera.id)  # fmt: skip
+    # Out for 6 days with 90 pieces still with Meena: the vasooli queue's work reminder.
     meena_zari = Batch(contractor_id=meena, item="Zari border", pieces_in=150,
-                       rate_per_piece=D("4.00"), date=c, order_id=sapna.id)  # fmt: skip
+                       rate_per_piece=D("4.00"), date=b, order_id=sapna.id)  # fmt: skip
     _add(session, aari1, zari, aari2, farida_aari, meena_zari)
     _add(
         session,

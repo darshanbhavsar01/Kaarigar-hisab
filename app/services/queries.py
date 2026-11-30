@@ -4,7 +4,6 @@ All numbers come from the ledger; the LLM only recognised which question it was.
 """
 
 import datetime as dt
-from dataclasses import dataclass, field
 from decimal import Decimal
 
 from rapidfuzz import fuzz, utils
@@ -12,8 +11,8 @@ from sqlmodel import Session
 
 from app.i18n import Strings, speech_strings
 from app.i18n.numbers import format_inr, format_percent
-from app.schemas import ParsedEvent
-from app.services import speech
+from app.schemas import ParsedEvent, QueryAnswer
+from app.services import munim_answers, speech
 from app.services.compose import fuzzy_contractors
 from app.services.earnings import earnings_view
 from app.services.ledger_view import (
@@ -25,27 +24,23 @@ from app.services.ledger_view import (
 )
 
 
-@dataclass(frozen=True)
-class QueryAnswer:
-    title: str
-    value: str
-    lines: list[str] = field(default_factory=list)
-    speech: str = ""
-    link: str | None = None
-
-
 def answer(
     session: Session, worker_id: int, event: ParsedEvent, t: Strings, today: dt.date,
-    text: str = "",
+    text: str = "", mode: str = "karigar",
 ) -> QueryAnswer:  # fmt: skip
     ledgers = load_ledgers(session, worker_id)
+    name = event.contractor_name or named_in(text, ledgers)
+    if event.query_type == "who_owes_most":
+        return munim_answers.who_owes_most(ledgers, mode, t)
+    if mode == "karkhana":
+        return munim_answers.answer(event.query_type, ledgers, name, t, today)
     match event.query_type:
         case "earnings_month":
             return _earnings(session, worker_id, t, today)
         case "top_rejection":
             return _top_rejection(ledgers, t)
         case _:
-            return _due(ledgers, event.contractor_name or named_in(text, ledgers), t)
+            return _due(ledgers, name, t)
 
 
 def named_in(text: str, ledgers: list[ContractorLedger]) -> str | None:
@@ -68,6 +63,7 @@ def _due(ledgers: list[ContractorLedger], name: str | None, t: Strings) -> Query
         return QueryAnswer(
             title=f"{card.name} · {t['due']}", value=format_inr(max(card.due, 0)),
             lines=[a.text for a in alerts], link=f"/contractors/{card.id}",
+            link_label=t["nav_contractors"],
             speech=" ".join([card.speech, *(a.speech for a in alerts)]),
         )  # fmt: skip
     cards = [contractor_card(x, t) for x in ledgers]
@@ -84,6 +80,7 @@ def _earnings(session: Session, worker_id: int, t: Strings, today: dt.date) -> Q
     return QueryAnswer(
         title=t["earned_in_period"].format(days=view.days), value=format_inr(view.total),
         lines=[s for s in (view.sentence,) if s], speech=view.speech, link="/earnings",
+        link_label=t["nav_earnings"],
     )  # fmt: skip
 
 
@@ -98,6 +95,6 @@ def _top_rejection(ledgers: list[ContractorLedger], t: Strings) -> QueryAnswer:
     assert top.rejection_rate is not None
     return QueryAnswer(
         title=t["q_top_rejection_title"], value=format_percent(top.rejection_rate),
-        lines=[top.name], link=f"/contractors/{top.id}",
+        lines=[top.name], link=f"/contractors/{top.id}", link_label=t["nav_contractors"],
         speech=speech.top_rejection(top.name, top.rejection_rate, speech_strings(t)),
     )  # fmt: skip

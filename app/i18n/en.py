@@ -458,4 +458,60 @@ STRINGS: dict[str, str] = {
     "event_paid_to": "Paid {karigar} {amount}",
     "event_order": "{buyer} ordered {quantity} {item}",
     "event_paid_by": "{buyer} paid {amount}",
+    # Phase 12: Aaj Ka Munim (brief, vasooli queue, business questions)
+    "brief_title": "Today's munim",
+    "brief_due": "{name} owes you {amount}.",
+    "brief_due_since": "{name} owes you {amount}; last payment {days} days ago.",
+    "brief_more_due": "{n} more people owe you money.",
+    "brief_settled": "{names}: hisaab is clear.",
+    "brief_late": "{buyer}'s order is {days} days late, {short} pieces left.",
+    "brief_due_today": "{buyer}'s delivery is today, {short} pieces left.",
+    "brief_due_tomorrow": "{buyer}'s delivery is tomorrow, {short} pieces left.",
+    "brief_due_soon": "{buyer}'s delivery is in {days} days, {short} pieces left.",
+    "brief_holding": "{name} still has {pieces} pieces.",
+    "brief_on_track": "All {n} orders are on time.",
+    "vasooli_open": "To follow up: {n}",
+    "vasooli_title": "Follow up",
+    "vasooli_sub": "A polite reminder is ready for each. It goes only when you tap.",
+    "vasooli_empty": "Nothing to follow up today.",
+    "vasooli_send": "Remind on WhatsApp",
+    "vasooli_due_reason": "{amount} due · last payment {days} days ago",
+    "vasooli_never_paid": "{amount} due · no payment yet",
+    "vasooli_bill_reason": "{amount} to receive · delivery was {days} days ago",
+    "vasooli_work_reason": "{pieces} pieces of {item} out for {days} days",
+    "vasooli_link_reason": "Hisaab sent {days} days ago, no reply yet",
+    "remind_due": (
+        "Namaste {name}, a gentle reminder: {amount} is still due in our hisaab. "
+        "Please send it when you can. Thank you, {sender}"
+    ),
+    "remind_bill": (
+        "Namaste {name}, for the order of {quantity} {item}, {amount} is still "
+        "to be paid. Please send it when you can. Thank you, {sender}"
+    ),
+    "remind_work": (
+        "Namaste {name}, the {pieces} pieces of {item} given on {date}: when "
+        "will they be ready? Thank you, {sender}"
+    ),
+    "remind_link": (
+        "Namaste {name}, I sent the hisaab {days} days ago: {link} Please take a "
+        "look when you can. Thank you, {sender}"
+    ),
+    "remind_link_part": "The hisaab is here: {link}",
+    "q_late_title": "Orders needing attention",
+    "q_no_late": "All orders are on time.",
+    "say_late_orders": "{n} orders need attention.",
+    "q_profit_title": "Profit, last 30 days (estimate)",
+    "q_profit_line": "{buyer} · {item}: {profit}",
+    "q_profit_note": "Estimate: wages for pieces still with karigars are counted.",
+    "q_no_orders": "No orders in the last 30 days.",
+    "say_profit_month": "Estimated profit on {n} orders in the last 30 days: {amount}.",
+    "q_best_title": "Most reliable karigar",
+    "q_best_line": "{name}: on time {on_time}, rejected {reject}",
+    "q_no_karigar_data": "Not enough finished work yet to say.",
+    "say_best_karigar": "{name} is the most reliable: on time {on_time}, rejected {reject}.",
+    "q_owes_most_title": "Owes you the most",
+    "q_nobody_owes": "Nobody owes you money right now.",
+    "say_owes_most": "{name} owes you the most: {amount}.",
+    "say_buyer_owes": "To receive from {name}: {amount}.",
+    "say_karigar_owed": "To pay {name}: {amount}.",
 }

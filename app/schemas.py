@@ -18,7 +18,11 @@ EventType = Literal[
     # Karkhana mode (a workshop owner's book)
     "order_created", "work_given", "payment_received", "order_cost",
 ]  # fmt: skip
-QueryType = Literal["due", "earnings_month", "top_rejection"]
+QueryType = Literal[
+    "due", "earnings_month", "top_rejection", "who_owes_most",
+    # Karkhana mode (Aaj Ka Munim)
+    "late_orders", "profit_month", "best_karigar",
+]  # fmt: skip
 
 
 class ParsedEvent(BaseModel):
@@ -165,6 +169,18 @@ class HomeView:
     alerts: list[AlertView] = field(default_factory=list)
     recent: list[ActivityRow] = field(default_factory=list)
     speech: str = ""
+
+
+@dataclass(frozen=True)
+class QueryAnswer:
+    """Answer to a spoken question: one big value, a line or two, and the spoken form."""
+
+    title: str
+    value: str
+    lines: list[str] = field(default_factory=list)
+    speech: str = ""
+    link: str | None = None
+    link_label: str | None = None
 
 
 @dataclass(frozen=True)

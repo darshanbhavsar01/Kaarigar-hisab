@@ -148,7 +148,8 @@ def _start(
     questions = [a for a in parsed.actions if a.event_type == "query"]
     if not current.drafts and questions:
         day = dt.date.today()
-        reply = queries.answer(session, _wid(worker), questions[0], t, day, current.text)
+        reply = queries.answer(session, _wid(worker), questions[0], t, day, current.text,
+                               worker.mode)  # fmt: skip
         return render(request, "partials/query_answer.html", lang, a=reply,
                       heard=heard.transcript)  # fmt: skip
     if not current.drafts:

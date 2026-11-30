@@ -1,0 +1,30 @@
+{
+  "text": "સૌથી વધારે પૈસા કોની પાસે બાકી છે?",
+  "provider": "groq:openai/gpt-oss-120b",
+  "output": {
+    "actions": [
+      {
+        "event_type": "query",
+        "contractor_name": null,
+        "item": null,
+        "pieces": null,
+        "rejected_pieces": null,
+        "rate_per_piece": null,
+        "amount": null,
+        "deduction_amount": null,
+        "deduction_reason": null,
+        "material_returned": null,
+        "query_type": "who_owes_most",
+        "buyer_name": null,
+        "order_ref": null,
+        "due_said": null,
+        "description": null,
+        "date_said": null,
+        "missing_fields": [],
+        "language_detected": "gu",
+        "confidence": 1.0
+      }
+    ],
+    "language_detected": "gu"
+  }
+}

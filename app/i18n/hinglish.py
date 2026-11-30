@@ -445,4 +445,60 @@ STRINGS: dict[str, str] = {
     "event_paid_to": "{karigar} ko {amount} diye",
     "event_order": "{buyer} ka order: {quantity} {item}",
     "event_paid_by": "{buyer} se {amount} mile",
+    # Phase 12: Aaj Ka Munim (brief, vasooli queue, business questions)
+    "brief_title": "Aaj ka munim",
+    "brief_due": "{name} ke {amount} baaki hain.",
+    "brief_due_since": "{name} ke {amount} baaki hain; aakhri payment {days} din pehle.",
+    "brief_more_due": "Aur {n} logon ke paise baaki hain.",
+    "brief_settled": "{names} ka hisaab saaf hai.",
+    "brief_late": "{buyer} ka order {days} din late hai, {short} piece baaki.",
+    "brief_due_today": "{buyer} ki delivery aaj hai, {short} piece baaki.",
+    "brief_due_tomorrow": "{buyer} ki delivery kal hai, {short} piece baaki.",
+    "brief_due_soon": "{buyer} ki delivery {days} din mein hai, {short} piece baaki.",
+    "brief_holding": "{name} ke paas {pieces} piece baaki hain.",
+    "brief_on_track": "Saare {n} order time par hain.",
+    "vasooli_open": "Yaad dilana hai: {n}",
+    "vasooli_title": "Vasooli",
+    "vasooli_sub": "Har ek ke liye vinamra message taiyaar hai. Aap tap karenge tabhi jayega.",
+    "vasooli_empty": "Aaj kisi ko yaad dilane ki zaroorat nahi.",
+    "vasooli_send": "WhatsApp par yaad dilao",
+    "vasooli_due_reason": "{amount} baaki · aakhri payment {days} din pehle",
+    "vasooli_never_paid": "{amount} baaki · abhi tak koi payment nahi",
+    "vasooli_bill_reason": "{amount} lene hain · delivery {days} din pehle thi",
+    "vasooli_work_reason": "{item} ke {pieces} piece {days} din se bahar",
+    "vasooli_link_reason": "{days} din pehle hisaab bheja, abhi jawab nahi",
+    "remind_due": (
+        "Namaste {name}, ek yaad: hamare hisaab mein {amount} baaki hain. Jab ho "
+        "sake bhej dijiye. Dhanyavaad, {sender}"
+    ),
+    "remind_bill": (
+        "Namaste {name}, {quantity} {item} ke order ke {amount} baaki hain. Jab "
+        "ho sake bhej dijiye. Dhanyavaad, {sender}"
+    ),
+    "remind_work": (
+        "Namaste {name}, {date} ko diye {item} ke {pieces} piece kab tak taiyaar "
+        "honge? Dhanyavaad, {sender}"
+    ),
+    "remind_link": (
+        "Namaste {name}, {days} din pehle hisaab bheja tha: {link} Samay mile to "
+        "ek baar dekh lijiye. Dhanyavaad, {sender}"
+    ),
+    "remind_link_part": "Hisaab yahan hai: {link}",
+    "q_late_title": "Dhyaan dene wale order",
+    "q_no_late": "Saare order time par hain.",
+    "say_late_orders": "{n} order par dhyaan dena hai.",
+    "q_profit_title": "Munafa, pichhle 30 din (andaaza)",
+    "q_profit_line": "{buyer} · {item}: {profit}",
+    "q_profit_note": "Andaaza: karigaron ke paas ke piece ki mazdoori bhi ginee hai.",
+    "q_no_orders": "Pichhle 30 din mein koi order nahi.",
+    "say_profit_month": "Pichhle 30 din ke {n} order par andaazan munafa {amount}.",
+    "q_best_title": "Sabse bharosemand karigar",
+    "q_best_line": "{name}: time par {on_time}, reject {reject}",
+    "q_no_karigar_data": "Abhi kehne ke liye poora kaam wapas nahi aaya.",
+    "say_best_karigar": "Sabse bharosemand {name} hain: time par {on_time}, reject {reject}.",
+    "q_owes_most_title": "Sabse zyada baaki",
+    "q_nobody_owes": "Abhi kisi ke paise baaki nahi.",
+    "say_owes_most": "Sabse zyada {name} ke baaki hain: {amount}.",
+    "say_buyer_owes": "{name} se {amount} lene hain.",
+    "say_karigar_owed": "{name} ko {amount} dene hain.",
 }

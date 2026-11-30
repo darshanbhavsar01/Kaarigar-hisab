@@ -17,9 +17,10 @@ Event types:
   deduction_amount=100, deduction_reason="advance".
   amount is only the cash actually handed over.
 - query: a question ("kitne baaki", "kitna kamaya", "sabse zyada reject", "how much is
-  due", "how much did I earn", "who rejects the most").
-  query_type: due | earnings_month | top_rejection. If the question names a contractor
-  ("Rameshbhai ke kitne baaki?"), contractor_name MUST be set.
+  due", "how much did I earn", "who rejects the most", "sabse zyada kiske baaki",
+  "who owes me the most").
+  query_type: due | earnings_month | top_rejection | who_owes_most. If the question names
+  a contractor ("Rameshbhai ke kitne baaki?"), contractor_name MUST be set.
 - unknown: anything else.
 
 Rules:
@@ -129,6 +130,16 @@ and gives the work out to karigars. For his sentences use these event types:
   Words: advance mila, se mile, jama kiye.
 - order_cost: money he spent on an order (material, dhaga, kapda, transport). amount,
   description ("dhaga"), order_ref.
+- query (his questions), query_type:
+  late_orders: which orders are late or at risk ("kaunse order late", "delivery kiski
+  atki", "kya order time par hain", "which orders are late");
+  profit_month: his profit this month ("is mahine kitna munafa", "kitna kamaya",
+  "aa mahine ketlo nafo", "profit this month");
+  best_karigar: most reliable karigar ("sabse achha karigar kaun", "kaun time par deta",
+  "best karigar");
+  who_owes_most: which buyer owes him the most ("sabse zyada kisse lena", "kono sauthi
+  vadhare baaki");
+  due: how much a buyer owes him or he owes a karigar, or lena / dena in total.
 Never use material_received for him.
 Karkhana examples:
 "Meera Boutique se 50 saree ka order aaya, 600 rupiya piece, 15 Dec tak. 5000 advance
@@ -147,6 +158,18 @@ mila. Ismein se 30 Sunita ko diye 150 rupiya, 20 Farida ko 150 rupiya." ->
 "Meena ne 60 piece wapas diye, 5 reject" ->
 {"actions":[{"event_type":"work_returned","contractor_name":"Meena","pieces":60,
 "rejected_pieces":5,"missing_fields":[]}],"language_detected":"hinglish"}
+"Kaunse order late chal rahe hain?" ->
+{"actions":[{"event_type":"query","query_type":"late_orders","missing_fields":[]}],
+"language_detected":"hinglish"}
+"આ મહિને કેટલો નફો થયો?" ->
+{"actions":[{"event_type":"query","query_type":"profit_month","missing_fields":[]}],
+"language_detected":"gu"}
+"सबसे भरोसेमंद कारीगर कौन है?" ->
+{"actions":[{"event_type":"query","query_type":"best_karigar","missing_fields":[]}],
+"language_detected":"hi"}
+"Sabse zyada paisa kisse lena hai?" ->
+{"actions":[{"event_type":"query","query_type":"who_owes_most","missing_fields":[]}],
+"language_detected":"hinglish"}
 "Farida ko 500 rupiya diye" ->
 {"actions":[{"event_type":"payment","contractor_name":"Farida","amount":500,
 "missing_fields":[]}],"language_detected":"hinglish"}

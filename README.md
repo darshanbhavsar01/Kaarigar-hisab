@@ -48,6 +48,8 @@ On the first screen, tap **Demo dekhiye (Sunita ben)** to open the seeded demo l
 (Rameshbhai due ₹640), or **Demo dekhiye (Rameshbhai ka karkhana)** for the same story
 from the workshop's side (orders, karigars, buyers; Sunita's due is the same ₹640), or
 pick a language, enter a name and choose "I do the work" / "I run a karkhana".
+Both Homes open with **Aaj ka munim**, a short spoken brief, and a link to the vasooli
+queue (polite WhatsApp reminders, sent only when you tap).
 The local database is `data/kaarigar.db`; delete it to start fresh, or use
 Settings -> "Demo dobara shuru karo" to reset only the demo ledger.
 

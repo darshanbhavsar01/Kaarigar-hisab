@@ -15,7 +15,7 @@
   {% for line in a.lines %}<p class="mt-1 text-body">{{ line }}</p>{% endfor %}
   {% if a.link %}
   <a href="{{ a.link }}" class="mt-2 inline-flex min-h-12 items-center gap-1 text-label font-medium text-brand">
-    {{ t.nav_contractors if a.link.startswith("/contractors") else t.nav_earnings }}{{ icon("chevron-right", "size-5") }}
+    {{ a.link_label }}{{ icon("chevron-right", "size-5") }}
   </a>
   {% endif %}
 </div>
