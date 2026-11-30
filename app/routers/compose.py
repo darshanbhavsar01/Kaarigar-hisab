@@ -86,7 +86,9 @@ def _render_outcome(
                           draft=tokens.sign_stack(asking), heard=heard)  # fmt: skip
         case stack.StackReady(steps=steps):
             pending = PendingStack(log_id=current.log_id, items=[s.pending for s in steps])
-            view = build_confirm(steps, t, lang, tokens.sign_pending(pending), current.text)
+            note = t["question_skipped"] if current.question_skipped else None
+            token = tokens.sign_pending(pending)
+            view = build_confirm(steps, t, lang, token, current.text, note=note)
             return render(request, "partials/confirm_sheet.html", lang, c=view, heard=heard)
         case compose.Notice() as notice:
             return render(request, "partials/compose_notice.html", lang, text=notice.text,
@@ -147,6 +149,7 @@ def _start(
         return _notice(request, worker, "err_not_understood")
     if len(current.drafts) > MAX_ACTIONS:
         return _notice(request, worker, "err_too_many_actions", "warning")
+    current = current.model_copy(update={"question_skipped": bool(questions)})
     return _render_outcome(request, worker, current, ledgers, heard.transcript)
 
 
@@ -226,6 +229,13 @@ def confirm(
         items = [p for p in items if p.slot in set(keep or [])]
     if not items:
         return _notice(request, worker, "err_nothing_kept", "warning")
+    broken = stack.broken_dependency(pending.items, {p.slot for p in items})
+    if broken is not None:  # say exactly which entries belong together; save nothing
+        text = get_strings(worker.language)["err_depends"].format(
+            i=broken[0] + 1, base=broken[1] + 1
+        )
+        return render(request, "partials/compose_notice.html", worker.language, text=text,
+                      severity="warning")  # fmt: skip
     ok = set(agreed or []) | ({pending.items[0].slot} if deduction_agreed == "yes" else set())
     try:
         today = dt.date.today()

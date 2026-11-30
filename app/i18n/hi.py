@@ -329,4 +329,7 @@ STRINGS: dict[str, str] = {
     "err_too_many_actions": "एक बार में 6 तक बातें बोलिए।",
     "err_nothing_kept": "कुछ नहीं चुना। कम से कम एक रखिए।",
     "say_all_correct": "सब सही है?",
+    "err_depends": "एंट्री {i} एंट्री {base} पर टिकी है। दोनों रखिए, या दोनों हटाइए।",
+    "depends_note": "एंट्री {base} के साथ ही सेव होगी",
+    "question_skipped": "आपका सवाल यहाँ नहीं है; उसे अलग से पूछिए।",
 }

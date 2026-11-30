@@ -161,8 +161,11 @@ def test_new_contractor_then_its_return_all_or_nothing(
     ]  # fmt: skip
     sheet = say(demo_client, voice, actions)
     assert sheet.count(T["new_contractor"]) == 2
-    # Dropping action 1 leaves action 2 pointing at nothing: nothing at all is saved.
-    assert T["err_save_failed"] in confirm(demo_client, sheet, keep=[1]).text
+    assert T["depends_note"].format(base=1) in sheet
+    # Dropping action 1 leaves action 2 pointing at nothing: she is told which entries
+    # belong together, and nothing at all is saved.
+    notice = confirm(demo_client, sheet, keep=[1]).text
+    assert T["err_depends"].format(i=2, base=1) in notice
     assert (
         session.exec(
             select(Contractor).where(Contractor.name == "Kantaben", Contractor.worker_id == 1)
@@ -231,7 +234,9 @@ def test_limits_queries_and_unknowns(demo_client: TestClient, voice: Scripted) -
     answer = say(demo_client, voice, [ev("query", query_type="due", contractor_name="Rameshbhai")])
     assert "₹640" in answer
     mixed = say(demo_client, voice, [ev("query", query_type="due"), THREE[2]])
-    assert T["confirm_yes"] in mixed  # the event is kept, the question is left out
+    assert T["confirm_yes"] in mixed  # the event is kept...
+    assert T["question_skipped"] in mixed  # ...and she is told the question was not answered
+    assert T["question_skipped"] not in say(demo_client, voice, [THREE[2]])
 
 
 def test_notice_names_the_action(demo_client: TestClient, voice: Scripted) -> None:

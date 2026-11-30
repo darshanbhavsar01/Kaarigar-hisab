@@ -34,6 +34,8 @@ class Stack(BaseModel):
     drafts: list[Draft]
     asking: int = 0  # which action the open question is about
     asking_field: str = ""
+    # She also asked a question in this sentence; it is not answered on the sheet.
+    question_skipped: bool = False
 
 
 class PendingStack(BaseModel):
@@ -96,6 +98,21 @@ def resolve_stack(
 def placeholder(slot: int) -> int:
     """Stand-in id for a contractor or batch that action `slot` would create."""
     return -(slot + 1)
+
+
+def depends_on(p: PendingEvent) -> int | None:
+    """The earlier action this one builds on (a contractor or batch it creates), if any."""
+    ids = [i for i in (p.contractor_id, p.batch_id) if i is not None and i < 0]
+    return -max(ids) - 1 if ids else None
+
+
+def broken_dependency(items: list[PendingEvent], kept: set[int]) -> tuple[int, int] | None:
+    """(action, the action it needs) when she kept one but removed what it builds on."""
+    for p in items:
+        base = depends_on(p)
+        if p.slot in kept and base is not None and base not in kept:
+            return p.slot, base
+    return None
 
 
 def _copy(ledger: ContractorLedger) -> ContractorLedger:

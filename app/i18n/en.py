@@ -351,4 +351,7 @@ STRINGS: dict[str, str] = {
     "err_too_many_actions": "Please say up to 6 things at a time.",
     "err_nothing_kept": "Nothing is ticked. Keep at least one.",
     "say_all_correct": "Is all of this correct?",
+    "err_depends": "Entry {i} needs entry {base}. Keep both, or remove both.",
+    "depends_note": "Saved only together with entry {base}",
+    "question_skipped": "Your question is not answered here; please ask it on its own.",
 }

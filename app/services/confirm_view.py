@@ -11,7 +11,7 @@ from app.schemas import AlertView, ConfirmCard, ConfirmRow, ConfirmView
 from app.services import speech
 from app.services.compose import PendingEvent
 from app.services.ledger_view import ContractorLedger, alert_text, batch_labels
-from app.services.stack import Step
+from app.services.stack import Step, depends_on
 
 TITLES = {
     "material_received": ("title_received", "package"),
@@ -23,7 +23,7 @@ TITLES = {
 
 def build_confirm(
     steps: list[Step], t: Strings, lang: str, token: str, text: str,
-    today: dt.date | None = None,
+    today: dt.date | None = None, note: str | None = None,
 ) -> ConfirmView:  # fmt: skip
     """One sheet for every action of the sentence; one read-back that ends with one
     question ("Sahi hai?" / "Sab sahi hai?")."""
@@ -34,7 +34,8 @@ def build_confirm(
         cards.append(card)
         spoken.append(speech.confirm(step.pending, card.contractor, ts, ask=False))
     spoken.append(ts["say_all_correct"] if len(steps) > 1 else ts["say_is_correct"])
-    return ConfirmView(token=token, cards=cards, edit_text=text, speech=" ".join(spoken))
+    return ConfirmView(token=token, cards=cards, edit_text=text, speech=" ".join(spoken),
+                       note=note)  # fmt: skip
 
 
 def _card(step: Step, t: Strings, lang: str, today: dt.date, total: int) -> ConfirmCard:
@@ -42,7 +43,7 @@ def _card(step: Step, t: Strings, lang: str, today: dt.date, total: int) -> Conf
     ledger = next((x for x in ledgers if x.id == pending.contractor_id), None)
     title_key, icon = TITLES[pending.kind]
     name = ledger.contractor.name if ledger else (pending.new_contractor or "")
-    when = pending.date
+    when, base = pending.date, depends_on(pending)
     return ConfirmCard(
         slot=pending.slot,
         step=t["ask_step"].format(i=pending.slot + 1, n=total) if total > 1 else "",
@@ -56,6 +57,7 @@ def _card(step: Step, t: Strings, lang: str, today: dt.date, total: int) -> Conf
         alerts=_alerts(pending, ledger, t),
         deduction_question=pending.deduction > 0,
         date_label=format_date(when, lang) if when and when != today else None,
+        depends_note=t["depends_note"].format(base=base + 1) if base is not None else None,
     )
 
 

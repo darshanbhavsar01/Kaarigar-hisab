@@ -26,6 +26,7 @@
     </div>
 
     {{ you_said(heard, t) }}
+    {% if c.note %}<p role="note" class="mt-3 rounded-card bg-warning-soft px-4 py-2 text-label">{{ c.note }}</p>{% endif %}
 
     {% for card in c.cards %}
     <article class="{{ 'mt-4 rounded-card border border-border p-4 has-[.keep:not(:checked)]:opacity-50' if c.multi else '' }}">
@@ -44,6 +45,7 @@
         {{ card.contractor }}
         {% if card.contractor_new %}<span class="rounded-full bg-brand-soft px-3 py-0.5 text-caption font-medium text-brand">{{ t.new_contractor }}</span>{% endif %}
       </p>
+      {% if card.depends_note %}<p class="text-caption text-text-muted">{{ card.depends_note }}</p>{% endif %}
       {% if card.batch_line %}<p class="text-label text-text-muted">{{ card.batch_line }}</p>{% endif %}
       {% if card.date_label %}<p class="mt-1 inline-flex rounded-full bg-warning-soft px-3 py-0.5 text-label font-medium text-warning">{{ t.label_date }}: {{ card.date_label }}</p>{% endif %}
 

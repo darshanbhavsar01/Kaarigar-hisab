@@ -339,4 +339,7 @@ STRINGS: dict[str, str] = {
     "err_too_many_actions": "Ek baar mein 6 tak baatein boliye.",
     "err_nothing_kept": "Kuch nahi chuna. Kam se kam ek rakhiye.",
     "say_all_correct": "Sab sahi hai?",
+    "err_depends": "Entry {i} entry {base} par tiki hai. Dono rakhiye, ya dono hataiye.",
+    "depends_note": "Entry {base} ke saath hi save hogi",
+    "question_skipped": "Aapka sawaal yahan nahi hai; use alag se poochiye.",
 }

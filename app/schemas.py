@@ -179,6 +179,7 @@ class ConfirmCard:
     alerts: list[AlertView]
     deduction_question: bool
     date_label: str | None = None  # only when it is not today
+    depends_note: str | None = None  # "saved only with entry 1"
 
 
 @dataclass(frozen=True)
@@ -187,6 +188,7 @@ class ConfirmView:
     cards: list[ConfirmCard]
     edit_text: str
     speech: str = ""
+    note: str | None = None  # e.g. her question in the same sentence was not answered
 
     @property
     def multi(self) -> bool:

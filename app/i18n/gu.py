@@ -330,4 +330,7 @@ STRINGS: dict[str, str] = {
     "err_too_many_actions": "એક વારમાં 6 સુધી વાતો બોલો.",
     "err_nothing_kept": "કંઈ પસંદ નથી. ઓછામાં ઓછું એક રાખો.",
     "say_all_correct": "બધું બરાબર છે?",
+    "err_depends": "એન્ટ્રી {i} એન્ટ્રી {base} પર આધારિત છે. બંને રાખો, અથવા બંને હટાવો.",
+    "depends_note": "એન્ટ્રી {base} સાથે જ સેવ થશે",
+    "question_skipped": "તમારો સવાલ અહીં નથી; તેને અલગથી પૂછો.",
 }
