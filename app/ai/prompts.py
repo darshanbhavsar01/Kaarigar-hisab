@@ -112,14 +112,55 @@ Examples:
 """
 
 
-def build_system_prompt(contractors: list[str], items: list[str]) -> str:
+KARKHANA_PROMPT = """
+THIS SPEAKER RUNS A KARKHANA (workshop): he takes orders from buyers (boutiques, shops)
+and gives the work out to karigars. For his sentences use these event types:
+- order_created: a buyer ordered work. buyer_name, item, pieces (order quantity),
+  rate_per_piece (the price HE charges the buyer per piece), due_said (delivery day as
+  said: "15 Dec tak", "parso tak", "10 din mein"). Words: order aaya, order diya, mangaya.
+- work_given: he gave work to a karigar. contractor_name = the karigar, item, pieces,
+  rate_per_piece (what he pays the karigar per piece). order_ref: "this" for "ismein se /
+  iske liye" about an order in the same sentence, or the buyer's name when he names whose
+  order it is; else null. Words: ko diye, ko diya, ko de diya.
+- work_returned / rejected: a karigar brought pieces back / he rejected some
+  (contractor_name = the karigar).
+- payment: HE paid a karigar (contractor_name = the karigar). Words: ko diye (rupees).
+- payment_received: a buyer paid HIM (advance or balance). buyer_name, amount, order_ref.
+  Words: advance mila, se mile, jama kiye.
+- order_cost: money he spent on an order (material, dhaga, kapda, transport). amount,
+  description ("dhaga"), order_ref.
+Never use material_received for him.
+Karkhana examples:
+"Meera Boutique se 50 saree ka order aaya, 600 rupiya piece, 15 Dec tak. 5000 advance
+mila. Ismein se 30 Sunita ko diye 150 rupiya, 20 Farida ko 150 rupiya." ->
+{"actions":[{"event_type":"order_created","buyer_name":"Meera Boutique","item":"Saree",
+"pieces":50,"rate_per_piece":600,"due_said":"15 Dec tak","missing_fields":[]},
+{"event_type":"payment_received","buyer_name":"Meera Boutique","amount":5000,
+"order_ref":"this","missing_fields":[]},
+{"event_type":"work_given","contractor_name":"Sunita","item":"Saree","pieces":30,
+"rate_per_piece":150,"order_ref":"this","missing_fields":[]},
+{"event_type":"work_given","contractor_name":"Farida","item":"Saree","pieces":20,
+"rate_per_piece":150,"order_ref":"this","missing_fields":[]}],"language_detected":"hinglish"}
+"Sapna Sarees ke order ke liye 800 ka dhaga liya" ->
+{"actions":[{"event_type":"order_cost","amount":800,"description":"Dhaga",
+"order_ref":"Sapna Sarees","missing_fields":[]}],"language_detected":"hinglish"}
+"Meena ne 60 piece wapas diye, 5 reject" ->
+{"actions":[{"event_type":"work_returned","contractor_name":"Meena","pieces":60,
+"rejected_pieces":5,"missing_fields":[]}],"language_detected":"hinglish"}
+"Farida ko 500 rupiya diye" ->
+{"actions":[{"event_type":"payment","contractor_name":"Farida","amount":500,
+"missing_fields":[]}],"language_detected":"hinglish"}
+"""
+
+
+def build_system_prompt(contractors: list[str], items: list[str], mode: str = "karigar") -> str:
     """Known names help spelling, but the model must still only use what was said."""
+    who = "His karigars and buyers" if mode == "karkhana" else "Her contractors"
     lines = []
     if contractors:
-        lines.append(
-            f"Her contractors (spell names like this if she says one): {', '.join(contractors)}"
-        )
+        lines.append(f"{who} (spell names like this if one is said): {', '.join(contractors)}")
     if items:
-        lines.append(f"Items she works on: {', '.join(items)}")
+        lines.append(f"Items: {', '.join(items)}")
     context = ("\n" + "\n".join(lines) + "\n") if lines else ""
-    return SYSTEM_PROMPT.format(context=context)
+    prompt = SYSTEM_PROMPT.format(context=context)
+    return prompt + KARKHANA_PROMPT if mode == "karkhana" else prompt

@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% from "partials/ui.html" import empty_state %}
+{% block title %}{{ t.orders_title }} · {{ t.app_name }}{% endblock %}
+{% block bottom_pad %}pb-64{% endblock %}
+{% block content %}
+<header class="pt-8">
+  <h1 class="text-h1 font-semibold">{{ t.orders_title }}</h1>
+</header>
+{% if orders %}
+<ul class="mt-4 space-y-3">
+  {% for o in orders %}<li>{% include "partials/order_card.html" %}</li>{% endfor %}
+</ul>
+{% else %}
+<div class="mt-4">{{ empty_state(t.empty_orders, t.example_phrase_karkhana) }}</div>
+{% endif %}
+{% endblock %}
+{% block composer %}{% include "partials/composer.html" %}{% endblock %}

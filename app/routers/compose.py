@@ -32,6 +32,8 @@ CurrentWorker = Annotated[Worker, Depends(current_worker)]
 ExtractorDep = Annotated[Extractor, Depends(get_extractor)]
 TranscribeDep = Annotated[Transcribe, Depends(get_transcriber)]
 EVENT_TYPES = {"material_received", "work_returned", "rejected", "payment"}
+# His book also has orders, buyers' money and order costs.
+KARKHANA_TYPES = EVENT_TYPES | {"order_created", "work_given", "payment_received", "order_cost"}
 
 
 @dataclass(frozen=True)
@@ -84,11 +86,11 @@ def _render_outcome(
             step = t["ask_step"].format(i=i + 1, n=n) if n > 1 else ""
             return render(request, "partials/compose_ask.html", lang, ask=ask, step=step,
                           draft=tokens.sign_stack(asking), heard=heard)  # fmt: skip
-        case stack.StackReady(steps=steps):
+        case stack.StackReady(steps=steps, final=final):
             pending = PendingStack(log_id=current.log_id, items=[s.pending for s in steps])
             note = t["question_skipped"] if current.question_skipped else None
             token = tokens.sign_pending(pending)
-            view = build_confirm(steps, t, lang, token, current.text, note=note)
+            view = build_confirm(steps, t, lang, token, current.text, note=note, final=final)
             return render(request, "partials/confirm_sheet.html", lang, c=view, heard=heard)
         case compose.Notice() as notice:
             return render(request, "partials/compose_notice.html", lang, text=notice.text,
@@ -116,7 +118,10 @@ def _process(
     # An answer given after a question is read together with the original sentence.
     full = f"{previous.text}. {text}" if previous else text
     try:
-        parsed = ParsedActions.of(extractor(full, *_names_items(ledgers)))
+        # Only karkhana mode passes `mode`, so simple extractors (and test fakes) that
+        # take (text, names, items) keep working for her book.
+        extra = {"mode": "karkhana"} if worker.mode == "karkhana" else {}
+        parsed = ParsedActions.of(extractor(full, *_names_items(ledgers), **extra))
     except AIKeyMissing:
         _record(session, worker, full, None, heard)
         return _notice(request, worker, "ai_key_missing", "warning")
@@ -125,12 +130,13 @@ def _process(
         return _notice(request, worker, "err_say_again", "warning")
     log_id = _record(session, worker, full, parsed, heard)
     chosen = previous.drafts[0].contractor_id if previous and previous.drafts else None
-    current = stack.new_stack(full, log_id, _events(parsed), chosen)
+    current = stack.new_stack(full, log_id, _events(parsed, worker.mode), chosen, worker.mode)
     return _start(request, worker, session, current, parsed, ledgers, heard)
 
 
-def _events(parsed: ParsedActions) -> list[ParsedEvent]:
-    return [a for a in parsed.actions if a.event_type in EVENT_TYPES]
+def _events(parsed: ParsedActions, mode: str) -> list[ParsedEvent]:
+    wanted = KARKHANA_TYPES if mode == "karkhana" else EVENT_TYPES
+    return [a for a in parsed.actions if a.event_type in wanted]
 
 
 def _start(

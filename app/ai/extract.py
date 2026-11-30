@@ -23,8 +23,10 @@ class AIKeyMissing(ExtractionFailed):
     """No LLM key is configured (e.g. a fresh Docker run); the UI says so plainly."""
 
 
-def extract(text: str, contractors: list[str], items: list[str]) -> ParsedActions:
-    system = build_system_prompt(contractors, items)
+def extract(
+    text: str, contractors: list[str], items: list[str], mode: str = "karigar"
+) -> ParsedActions:
+    system = build_system_prompt(contractors, items, mode)
     try:
         return get_chain().generate(system, text[:MAX_TEXT], ParsedActions)
     except NoProviderConfigured as exc:

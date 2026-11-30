@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% from "partials/ui.html" import icon, suno %}
+{% block title %}{{ d.order.buyer }} · {{ t.app_name }}{% endblock %}
+{% block bottom_pad %}pb-64{% endblock %}
+{% block content %}
+{% set o = d.order %}
+{% set pills = {"late": "bg-danger-soft text-danger", "at_risk": "bg-warning-soft text-warning", "on_track": "bg-success-soft text-success"} %}
+<a href="/orders" class="mt-4 inline-flex min-h-12 items-center text-label font-medium text-text-muted">
+  {{ icon("chevron-left", "size-5") }}{{ t.back }}
+</a>
+
+<header class="rounded-card border border-border bg-surface p-5">
+  <div class="flex items-start justify-between gap-3">
+    <div>
+      <h1 class="text-h1 font-semibold">{{ o.buyer }}</h1>
+      <p class="text-label text-text-muted">{{ o.item }} · <span class="num">{{ o.quantity }}</span> {{ t.unit_pieces }} × <span class="num">{{ o.sell_rate | inr(always_paise=True) }}</span></p>
+      <p class="text-label text-text-muted">{{ t.label_due_date }} {{ o.due | fdate(lang) }}</p>
+    </div>
+    <span class="shrink-0 rounded-full px-3 py-0.5 text-caption font-medium {{ pills[o.risk] }}">{{ t["risk_" ~ o.risk] }}</span>
+  </div>
+  <div class="mt-4 flex h-3 overflow-hidden rounded-full bg-border" aria-hidden="true">
+    <span class="bg-success" style="width: {{ o.bar[0] }}%"></span>
+    <span class="bg-warning" style="width: {{ o.bar[1] }}%"></span>
+  </div>
+  <dl class="mt-2 grid grid-cols-3 gap-2">
+    <div><dt class="text-caption text-text-muted">{{ t.order_ready }}</dt><dd class="num text-h2 font-semibold text-success">{{ o.progress.ready }}</dd></div>
+    <div><dt class="text-caption text-text-muted">{{ t.order_with_karigars }}</dt><dd class="num text-h2 font-semibold">{{ o.progress.with_karigars }}</dd></div>
+    <div><dt class="text-caption text-text-muted">{{ t.order_not_given }}</dt><dd class="num text-h2 font-semibold">{{ o.progress.not_given }}</dd></div>
+  </dl>
+  <div class="mt-3 flex justify-end">{{ suno(d.speech, t) }}</div>
+  {% if reply %}
+  <p class="mt-3 flex items-start gap-2 rounded-card {{ 'bg-success-soft' if reply.agreed else 'bg-warning-soft' }} p-3 text-label">
+    <span class="{{ 'text-success' if reply.agreed else 'text-warning' }}">{{ icon("check" if reply.agreed else "circle-alert", "size-5") }}</span>
+    <span class="flex-1">{{ reply.text }}</span>
+  </p>
+  {% endif %}
+  {# The bill link is created only on Send; the PDF opens the same numbers. #}
+  <form method="post" action="/orders/{{ o.id }}/send" target="_blank" class="mt-4">
+    <input type="hidden" name="lang" value="{{ lang }}">
+    <button type="submit" class="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-btn bg-brand text-label font-semibold text-white">
+      {{ icon("send", "size-5") }}{{ t.send_bill }}
+    </button>
+  </form>
+  <a href="/orders/{{ o.id }}/bill.pdf" target="_blank" rel="noopener"
+     class="mt-3 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-btn border border-border text-label font-medium">
+    {{ icon("download", "size-5") }}{{ t.bill_pdf }}
+  </a>
+</header>
+
+<section class="mt-4 rounded-card border border-border bg-surface p-5" aria-labelledby="margin-title">
+  <h2 id="margin-title" class="text-h2 font-semibold">{{ t.margin_title }}</h2>
+  <dl class="mt-3 space-y-2 text-body">
+    <div class="flex justify-between"><dt>{{ t.margin_revenue }}</dt><dd class="num">{{ o.margin.revenue | inr }}</dd></div>
+    <div class="flex justify-between"><dt>{{ t.margin_labour }}</dt><dd class="num">− {{ o.margin.labour | inr }}</dd></div>
+    <div class="flex justify-between"><dt>{{ t.margin_materials }}</dt><dd class="num">− {{ o.margin.materials | inr }}</dd></div>
+    <div class="flex justify-between border-t border-border pt-2 text-h2 font-semibold">
+      <dt>{{ t.margin_profit }}</dt>
+      <dd class="num {{ 'text-success' if o.margin.profit >= 0 else 'text-danger' }}">{{ o.margin.profit | inr }} <span class="text-label font-normal text-text-muted">({{ o.margin.ratio | pct }})</span></dd>
+    </div>
+  </dl>
+  <p class="mt-2 text-caption text-text-muted">{{ t.margin_help }}</p>
+  <dl class="mt-4 grid grid-cols-2 gap-3 border-t border-border pt-3">
+    <div><dt class="text-caption text-text-muted">{{ t.bill_received_short }}</dt><dd class="num text-h2 font-semibold">{{ o.received | inr }}</dd></div>
+    <div><dt class="text-caption text-text-muted">{{ t.lena }}</dt><dd class="num text-h2 font-semibold text-success">{{ o.to_collect | inr }}</dd></div>
+  </dl>
+</section>
+
+<section class="mt-6" aria-labelledby="work-title">
+  <h2 id="work-title" class="text-h2 font-semibold">{{ t.order_work_title }}</h2>
+  {% if d.batches %}
+  <ul class="mt-3 divide-y divide-border rounded-card border border-border bg-surface">
+    {% for b in d.batches %}
+    <li>
+      <a href="/contractors/{{ b.karigar_id }}" class="flex min-h-14 items-center gap-3 px-4 py-3">
+        <span class="text-text-muted">{{ icon("package") }}</span>
+        <span class="flex-1">
+          <span class="block text-body font-semibold">{{ b.karigar }}</span>
+          <span class="block text-caption text-text-muted">{{ b.date | fdate(lang) }} · <span class="num">{{ b.pieces_in }}</span> {{ t.unit_pieces }} · <span class="num">{{ b.rate | inr(always_paise=True) }}</span> {{ t.per_piece }}</span>
+        </span>
+        <span class="text-right text-caption">
+          <span class="num block font-semibold text-success">{{ b.returned }} {{ t.order_ready }}</span>
+          {% if b.pending %}<span class="num block text-text-muted">{{ b.pending }} {{ t.order_with_karigars }}</span>{% endif %}
+          {% if b.rejected %}<span class="num block text-danger">{{ b.rejected }} {{ t.label_rejected }}</span>{% endif %}
+        </span>
+      </a>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="mt-3 text-body text-text-muted">{{ t.order_no_work }}</p>
+  {% endif %}
+</section>
+
+{% if d.payments or d.costs %}
+<section class="mt-6" aria-labelledby="money-title">
+  <h2 id="money-title" class="text-h2 font-semibold">{{ t.order_money_title }}</h2>
+  <ul class="mt-3 divide-y divide-border rounded-card border border-border bg-surface">
+    {% for day, amount in d.payments %}
+    <li class="flex min-h-12 items-center gap-3 px-4 py-2">
+      <span class="text-success">{{ icon("banknote", "size-5") }}</span>
+      <span class="flex-1 text-body">{{ t.label_paid_in }}</span>
+      <span class="num text-body font-semibold">{{ amount | inr }}</span>
+      <span class="text-caption text-text-muted">{{ day | fdate(lang) }}</span>
+    </li>
+    {% endfor %}
+    {% for day, what, amount in d.costs %}
+    <li class="flex min-h-12 items-center gap-3 px-4 py-2">
+      <span class="text-warning">{{ icon("wallet", "size-5") }}</span>
+      <span class="flex-1 text-body">{{ what or t.label_cost }}</span>
+      <span class="num text-body font-semibold">− {{ amount | inr }}</span>
+      <span class="text-caption text-text-muted">{{ day | fdate(lang) }}</span>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% endblock %}
+{% block composer %}{% include "partials/composer.html" %}{% endblock %}

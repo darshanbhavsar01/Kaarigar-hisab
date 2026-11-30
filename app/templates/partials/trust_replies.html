@@ -1,0 +1,18 @@
+{% from "partials/ui.html" import icon %}
+{# Answers to shared statements and bills ("maana" / "fark bataya"). #}
+{% if trust.replies %}
+<section class="mt-6" aria-labelledby="replies-title">
+  <h2 id="replies-title" class="text-h2 font-semibold">{{ t.replies_title }}</h2>
+  <ul class="mt-3 divide-y divide-border rounded-card border border-border bg-surface">
+    {% for r in trust.replies %}
+    <li>
+      <a href="/contractors/{{ r.contractor_id }}" class="flex min-h-14 items-center gap-3 px-4 py-3">
+        <span class="{{ 'text-success' if r.agreed else 'text-warning' }}">{{ icon("check" if r.agreed else "circle-alert") }}</span>
+        <span class="flex-1 text-body">{{ r.text }}</span>
+        <span class="text-caption text-text-muted">{{ r.date | fdate(lang) }}</span>
+      </a>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}

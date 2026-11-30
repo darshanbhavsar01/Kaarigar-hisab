@@ -236,11 +236,12 @@ def test_unknown_contractor_for_work_asks_from_open_ones(demo_client, voice) -> 
 
 
 def test_saving_twice_or_after_batch_filled_is_safe(demo_client, voice) -> None:
+    before = len(rows(ReturnEntry))
     first = say(demo_client, voice, "a", event_type="work_returned", pieces=20)
     second = say(demo_client, voice, "b", event_type="work_returned", pieces=20)
     assert confirm(demo_client, first).status_code == 204
     assert confirm(demo_client, first).status_code == 204  # double tap: no second row
-    assert len([r for r in rows(ReturnEntry) if r.pieces_returned == 20]) == 1
+    assert len(rows(ReturnEntry)) == before + 1
     assert "Save nahi hua" in confirm(demo_client, second).text
 
 

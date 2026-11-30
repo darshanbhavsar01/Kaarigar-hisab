@@ -17,9 +17,13 @@
     </li>
     {% endfor %}
   </ul>
-  <form method="post" action="/onboarding/demo" class="mt-10 text-center">
-    <button type="submit" class="min-h-12 rounded-btn px-4 text-label font-medium text-brand underline-offset-4 hover:underline">
+  {# Two sides of one story: her book, and the karkhana that gives her work. #}
+  <form method="post" action="/onboarding/demo" class="mt-10 grid grid-cols-1 gap-2 text-center">
+    <button type="submit" name="who" value="karigar" class="min-h-12 rounded-btn px-4 text-label font-medium text-brand underline-offset-4 hover:underline">
       {{ t.try_demo }}
+    </button>
+    <button type="submit" name="who" value="karkhana" class="min-h-12 rounded-btn px-4 text-label font-medium text-brand underline-offset-4 hover:underline">
+      {{ t.try_demo_karkhana }}
     </button>
   </form>
 </section>

@@ -4,12 +4,13 @@ import dataclasses
 import datetime as dt
 
 from app.i18n import Strings, format_date, speech_strings
-from app.i18n.numbers import format_inr
+from app.i18n.numbers import format_inr, format_percent
 from app.ledger import alerts as al
 from app.ledger import engine as le
 from app.schemas import AlertView, ConfirmCard, ConfirmRow, ConfirmView
 from app.services import speech
 from app.services.compose import PendingEvent
+from app.services.karkhana_view import estimate
 from app.services.ledger_view import ContractorLedger, alert_text, batch_labels
 from app.services.stack import Step, depends_on
 
@@ -18,19 +19,35 @@ TITLES = {
     "work_returned": ("title_returned", "package-check"),
     "rejected": ("title_rejected", "package-x"),
     "payment": ("title_payment", "banknote"),
+    "order_created": ("title_order", "file-text"),
+    "order_cost": ("title_cost", "wallet"),
 }
+# His book: the same events seen from the karkhana's side.
+KARKHANA_TITLES = {
+    ("material_received", "karigar"): ("title_given", "package"),
+    ("work_returned", "karigar"): ("title_returned_by", "package-check"),
+    ("rejected", "karigar"): ("title_rejected_by_him", "package-x"),
+    ("payment", "karigar"): ("title_paid_out", "banknote"),
+    ("payment", "buyer"): ("title_paid_in", "banknote"),
+}
+
+
+def _side(p: PendingEvent, ledger: ContractorLedger | None) -> str:
+    """contractor (her book), karigar or buyer: whose row this event is on."""
+    return ledger.kind if ledger is not None else p.new_kind
 
 
 def build_confirm(
     steps: list[Step], t: Strings, lang: str, token: str, text: str,
     today: dt.date | None = None, note: str | None = None,
+    final: list[ContractorLedger] | None = None,
 ) -> ConfirmView:  # fmt: skip
     """One sheet for every action of the sentence; one read-back that ends with one
     question ("Sahi hai?" / "Sab sahi hai?")."""
     today = today or dt.date.today()
     cards, spoken, ts = [], [], speech_strings(t)
     for step in steps:
-        card = _card(step, t, lang, today, len(steps))
+        card = _card(step, t, lang, today, len(steps), final or step.ledgers)
         cards.append(card)
         spoken.append(speech.confirm(step.pending, card.contractor, ts, ask=False))
     spoken.append(ts["say_all_correct"] if len(steps) > 1 else ts["say_is_correct"])
@@ -38,10 +55,14 @@ def build_confirm(
                        note=note)  # fmt: skip
 
 
-def _card(step: Step, t: Strings, lang: str, today: dt.date, total: int) -> ConfirmCard:
+def _card(
+    step: Step, t: Strings, lang: str, today: dt.date, total: int,
+    final: list[ContractorLedger],
+) -> ConfirmCard:  # fmt: skip
     pending, ledgers = step.pending, step.ledgers
     ledger = next((x for x in ledgers if x.id == pending.contractor_id), None)
-    title_key, icon = TITLES[pending.kind]
+    title_key, icon = KARKHANA_TITLES.get((pending.kind, _side(pending, ledger)),
+                                          TITLES[pending.kind])  # fmt: skip
     name = ledger.contractor.name if ledger else (pending.new_contractor or "")
     when, base = pending.date, depends_on(pending)
     return ConfirmCard(
@@ -49,7 +70,7 @@ def _card(step: Step, t: Strings, lang: str, today: dt.date, total: int) -> Conf
         step=t["ask_step"].format(i=pending.slot + 1, n=total) if total > 1 else "",
         title=t[title_key],
         icon=icon,
-        rows=_rows(pending, t),
+        rows=_rows(pending, t, lang, _side(pending, ledger)) + _estimate(pending, t, final),
         contractor=name,
         # A contractor first named earlier in this same sentence is still new.
         contractor_new=ledger is None or ledger.id < 0,
@@ -61,7 +82,38 @@ def _card(step: Step, t: Strings, lang: str, today: dt.date, total: int) -> Conf
     )
 
 
-def _rows(p: PendingEvent, t: Strings) -> list[ConfirmRow]:
+def _order_rows(p: PendingEvent, t: Strings, lang: str) -> list[ConfirmRow]:
+    if p.kind == "order_cost":
+        return [ConfirmRow(format_inr(p.amount or le.ZERO), t["label_cost"], note=p.description,
+                           tone="warning")]  # fmt: skip
+    assert p.due is not None
+    return [
+        ConfirmRow(str(p.pieces), t["unit_pieces"], note=p.item),
+        ConfirmRow(format_inr(p.rate or le.ZERO, always_paise=True), t["per_piece_sell"]),
+        ConfirmRow(format_date(p.due, lang), t["label_due_date"]),
+    ]
+
+
+def _estimate(p: PendingEvent, t: Strings, final: list[ContractorLedger]) -> list[ConfirmRow]:
+    """For a new order: the margin it would have with the work given out in the same
+    sentence, computed by app/ledger/orders.py and labelled as an estimate."""
+    if p.kind != "order_created":
+        return []
+    margin = estimate(-(p.slot + 1), final)
+    if margin is None:
+        return []
+    ratio = format_percent(margin.ratio) if margin.ratio is not None else "-"
+    note = t["estimate_note"].format(revenue=format_inr(margin.revenue),
+                                     labour=format_inr(margin.labour), ratio=ratio)  # fmt: skip
+    tone = "success" if margin.profit >= 0 else "danger"
+    return [ConfirmRow(format_inr(margin.profit), t["label_estimate"], note=note, tone=tone)]
+
+
+def _rows(
+    p: PendingEvent, t: Strings, lang: str = "en", side: str = "contractor"
+) -> list[ConfirmRow]:
+    if p.kind in {"order_created", "order_cost"}:
+        return _order_rows(p, t, lang)
     if p.kind == "material_received":
         rate = format_inr(p.rate or le.ZERO, always_paise=True)
         return [
@@ -69,7 +121,8 @@ def _rows(p: PendingEvent, t: Strings) -> list[ConfirmRow]:
             ConfirmRow(rate, t["per_piece"], badge=t["suggested"] if p.rate_suggested else None),
         ]
     if p.kind == "payment":
-        rows = [ConfirmRow(format_inr(p.amount or le.ZERO), t["label_paid"])]
+        label = {"karigar": "label_paid_out", "buyer": "label_paid_in"}.get(side, "label_paid")
+        rows = [ConfirmRow(format_inr(p.amount or le.ZERO), t[label])]
         if p.deduction:
             rows.append(
                 ConfirmRow(

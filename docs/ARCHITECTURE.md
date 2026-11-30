@@ -23,6 +23,7 @@ app/
     engine.py             # pure functions: pending, earned, due, rejection_rate
     alerts.py             # rate_cut, unreturned_rejection, fair_wage
     verify.py             # which batches a contractor agreed to (verified / changed)
+    orders.py             # karkhana: order progress, margin, delivery risk, lena / dena
   ai/
     providers.py          # Gemini and Groq clients -> JSON text; quota vs other errors
     llm.py                # failover chain: keys x models, cooldown on 429, total budget
@@ -36,7 +37,11 @@ app/
     compose.py            # ParsedEvent -> Ask | Ready(PendingEvent) | Notice
     stack.py              # several actions per sentence: resolve in order, in-memory
                           #   simulation so action 2 sees action 1, typed answers
-    dates.py              # "kal" / "parso" / "10 Dec" / "somvar" -> date (or ask)
+    dates.py              # "kal" / "parso" / "10 Dec" / "somvar" -> date (or ask);
+                          #   resolve_due looks forward for delivery days
+    karkhana_compose.py   # his sentences: orders, work given, money in, costs, order links
+    karkhana_view.py      # his Home (lena / dena), orders, order detail, buyers
+    bill.py               # order bill PDF with a UPI QR (not a tax invoice)
     confirm_view.py       # PendingEvent -> confirm sheet rows + alerts it would trigger
     tokens.py             # signed, expiring draft / pending tokens (itsdangerous)
     speech.py             # spoken sentences from ledger numbers (read-back, Suno)
@@ -79,12 +84,14 @@ README.md
 ## Data model (SQLModel)
 | Table | Fields |
 | --- | --- |
-| Worker | id, name, phone?, language (gu/hi/hinglish/en), pin_hash? (PBKDF2), upi_id?, is_demo, area?, share_with_organiser, is_sample, created_at |
-| Contractor | id, worker_id, name, phone?, created_at |
-| Batch | id, contractor_id, item, pieces_in, rate_per_piece (Decimal), date, status (open/closed) |
+| Worker | id, name, phone?, language (gu/hi/hinglish/en), mode (karigar/karkhana), business_name?, pin_hash? (PBKDF2), upi_id?, is_demo, area?, share_with_organiser, is_sample, created_at |
+| Contractor | id, worker_id, name, phone?, kind (contractor in her book; karigar or buyer in his), created_at |
+| Batch | id, contractor_id, item, pieces_in, rate_per_piece (Decimal), date, order_id? |
 | ReturnEntry | id, batch_id, pieces_returned, date |
 | Rejection | id, batch_id, pieces, reason?, material_returned (bool), date |
-| Payment | id, contractor_id, amount, deduction_amount, deduction_reason?, deduction_agreed, date |
+| Payment | id, contractor_id, amount, deduction_amount, deduction_reason?, deduction_agreed, date, order_id? (a buyer's advance or settlement) |
+| CustomerOrder | id, worker_id, buyer_id, item, quantity, sell_rate, due_date, created_at, closed_at? |
+| OrderCost | id, order_id, description, amount, date |
 | WorkDay | id, worker_id, date (for fair-wage denominator; auto-marked on any event) |
 | VoiceLog | id, worker_id, raw_text, parsed_json, event_type, confirmed (bool), source? (wispr = dictated or typed / browser_audio), stt_ms?, created_at |
 | IncomeProof | id, worker_id, code, start, end, total, working_days, created_at |
@@ -172,6 +179,13 @@ arrives in the composer box like typing.
    records one answer; `POST /p/{id}/paid` opens a `PaymentClaim`. Both are rate limited.
 7. `POST /claims/{id}/review` opens the normal payment confirm sheet for a claim; her
    confirm saves the Payment and settles the claim. `POST /claims/{id}/dismiss`.
+8. Karkhana mode (`Worker.mode == "karkhana"`): the same composer passes `mode` to the
+   extractor (a karkhana prompt section) and resolves through
+   `services/karkhana_compose.py`; work given to a karigar is the same `Batch`, linked to
+   an order said in the same sentence ("ismein se") or by buyer name, never guessed.
+   `GET /orders`, `GET /orders/{id}` (progress, margin, risk), `GET /orders/{id}/bill.pdf`,
+   `POST /orders/{id}/send` (a `ShareLink` with `kind="bill"`; the buyer agrees and pays
+   from `/p/{id}` like a statement). `/contractors?kind=karigar|buyer` lists his people.
 
 ## Testing
 - Ledger and alerts: pure unit tests, table-driven, including the seed ₹640 case,

@@ -51,3 +51,54 @@ def public_parchi(session: Session, link: ShareLink, t: Strings) -> PublicParchi
         qr_svg=upi.qr_svg(uri) if uri else None,
         claim_open=sharing.open_claim(session, link) is not None, speech=said,
     )  # fmt: skip
+
+
+@dataclass(frozen=True)
+class PublicBill:
+    """A bill link as the buyer sees it: the frozen bill, plus the live balance to pay."""
+
+    seller: str
+    buyer: str
+    item: str
+    quantity: int
+    rate: Decimal
+    total: Decimal
+    received: Decimal
+    balance: Decimal
+    due: dt.date
+    sent_on: dt.date
+    response: str | None
+    responded_on: dt.date | None
+    due_now: Decimal
+    upi_uri: str | None
+    qr_svg: str | None
+    claim_open: bool
+    speech: str
+
+
+def public_bill(session: Session, link: ShareLink, t: Strings) -> PublicBill:
+    snap = json.loads(link.snapshot_json)
+    due_now = sharing.current_due(session, link)
+    worker = session.get(Worker, link.worker_id)
+    uri = None
+    if worker and worker.upi_id and due_now > 0 and upi.valid_vpa(worker.upi_id):
+        note, ref = f"Order {snap['order_id']} {snap['item']}", f"KHO{snap['order_id']}"
+        uri = upi.upi_uri(worker.upi_id, snap["seller"], due_now, note, ref)
+    balance = max(Decimal(snap["balance"]), Decimal(0))
+    ts = speech_strings(t)
+    said = ts["say_bill"].format(
+        seller=snap["seller"],
+        item=snap["item"],
+        quantity=snap["quantity"],
+        balance=speech.money(balance, ts),
+    )
+    responded = sharing.aware(link.responded_at).date() if link.responded_at else None
+    return PublicBill(
+        seller=snap["seller"], buyer=snap["buyer"], item=snap["item"], quantity=snap["quantity"],
+        rate=Decimal(snap["rate"]), total=Decimal(snap["total"]),
+        received=Decimal(snap["received"]), balance=balance,
+        due=dt.date.fromisoformat(snap["due"]), sent_on=sharing.aware(link.created_at).date(),
+        response=link.response, responded_on=responded, due_now=due_now, upi_uri=uri,
+        qr_svg=upi.qr_svg(uri) if uri else None,
+        claim_open=sharing.open_claim(session, link) is not None, speech=said,
+    )  # fmt: skip

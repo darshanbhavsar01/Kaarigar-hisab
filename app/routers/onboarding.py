@@ -8,7 +8,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from app.db import DbSession
 from app.i18n import LANGUAGES, get_strings
 from app.models import Worker
-from app.seed import seed_demo
+from app.seed import seed_demo, seed_karkhana_demo
 from app.web import mark_unlocked, remember_worker, render
 
 router = APIRouter(prefix="/onboarding")
@@ -38,11 +38,12 @@ def create_worker(
     lang: Annotated[str, Form()],
     name: Annotated[str, Form()],
     session: DbSession,
+    mode: Annotated[str, Form()] = "karigar",
 ) -> RedirectResponse:
     lang, name = _valid_lang(lang), " ".join(name.split())[:MAX_NAME]
     if not name:
         return RedirectResponse(f"/onboarding/name?lang={lang}", status_code=303)
-    worker = Worker(name=name, language=lang)
+    worker = Worker(name=name, language=lang, mode="karkhana" if mode == "karkhana" else "karigar")
     session.add(worker)
     session.commit()
     assert worker.id is not None
@@ -52,8 +53,9 @@ def create_worker(
 
 
 @router.post("/demo")
-def demo_login(session: DbSession) -> RedirectResponse:
-    worker = seed_demo(session)
+def demo_login(session: DbSession, who: Annotated[str, Form()] = "karigar") -> RedirectResponse:
+    """Sunita ben's book, or Rameshbhai's karkhana (the same story from his side)."""
+    worker = seed_karkhana_demo(session) if who == "karkhana" else seed_demo(session)
     assert worker.id is not None
     response = RedirectResponse("/", status_code=303)
     remember_worker(response, worker.id)

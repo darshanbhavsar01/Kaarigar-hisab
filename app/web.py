@@ -137,6 +137,8 @@ def current_worker(request: Request, session: DbSession) -> Worker:
     worker = cookie_worker(request, session)
     if worker.pin_hash and unlocked_worker_id(request) != worker.id:
         raise NeedsUnlock
+    # The nav reads this to show his tabs (orders, karigars) instead of hers.
+    request.state.mode = worker.mode
     return worker
 
 

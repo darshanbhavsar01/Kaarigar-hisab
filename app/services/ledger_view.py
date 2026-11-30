@@ -14,7 +14,16 @@ from app.i18n import Strings, format_date, speech_strings
 from app.i18n.numbers import format_inr, format_percent
 from app.ledger import alerts as al
 from app.ledger import engine as le
-from app.models import Batch, Contractor, Payment, Rejection, ReturnEntry
+from app.ledger import orders as lo
+from app.models import (
+    Batch,
+    Contractor,
+    CustomerOrder,
+    OrderCost,
+    Payment,
+    Rejection,
+    ReturnEntry,
+)
 from app.schemas import (
     ActivityRow,
     AlertView,
@@ -37,11 +46,32 @@ class ContractorLedger:
     returns: list[ReturnEntry] = field(default_factory=list)
     rejections: list[Rejection] = field(default_factory=list)
     payments: list[Payment] = field(default_factory=list)
+    # Buyers only (karkhana mode): their orders and the costs booked on them.
+    orders: list[CustomerOrder] = field(default_factory=list)
+    costs: list[OrderCost] = field(default_factory=list)
 
     @property
     def id(self) -> int:
         assert self.contractor.id is not None
         return self.contractor.id
+
+    @property
+    def kind(self) -> str:
+        return self.contractor.kind
+
+    def order_inputs(self) -> list[lo.OrderIn]:
+        return [
+            lo.OrderIn(
+                o.id or 0,
+                self.id,
+                o.item,
+                o.quantity,
+                o.sell_rate,
+                o.due_date,
+                o.closed_at is not None,
+            )
+            for o in self.orders
+        ]
 
     def batch_inputs(self) -> list[le.BatchIn]:
         rets, rejs = defaultdict(list), defaultdict(list)
@@ -81,7 +111,21 @@ def load_ledgers(session: Session, worker_id: int) -> list[ContractorLedger]:
         by_batch[r.batch_id].rejections.append(r)
     for p in session.exec(select(Payment).where(col(Payment.contractor_id).in_(list(ledgers)))):
         ledgers[p.contractor_id].payments.append(p)
+    _load_orders(session, ledgers)
     return list(ledgers.values())
+
+
+def _load_orders(session: Session, ledgers: dict[int | None, ContractorLedger]) -> None:
+    orders = session.exec(
+        select(CustomerOrder)
+        .where(col(CustomerOrder.buyer_id).in_(list(ledgers)))
+        .order_by(col(CustomerOrder.id))
+    ).all()
+    by_order = {o.id: ledgers[o.buyer_id] for o in orders}
+    for o in orders:
+        by_order[o.id].orders.append(o)
+    for c in session.exec(select(OrderCost).where(col(OrderCost.order_id).in_(list(by_order)))):
+        by_order[c.order_id].costs.append(c)
 
 
 def batch_labels(ledger: ContractorLedger, t: Strings) -> dict[int, str]:
@@ -151,13 +195,14 @@ def contractor_card(ledger: ContractorLedger, t: Strings) -> ContractorCard:
 
 
 def contractor_cards(
-    session: Session, worker_id: int, t: Strings, query: str = ""
+    session: Session, worker_id: int, t: Strings, query: str = "", kind: str | None = None
 ) -> list[ContractorCard]:
+    """Cards for her contractors, or (karkhana mode, kind="karigar") his karigars."""
     wanted = query.strip().casefold()
     cards = [
         contractor_card(ledger, t)
         for ledger in load_ledgers(session, worker_id)
-        if wanted in ledger.contractor.name.casefold()
+        if wanted in ledger.contractor.name.casefold() and kind in (None, ledger.kind)
     ]
     return sorted(cards, key=lambda c: (-c.due, c.name))
 

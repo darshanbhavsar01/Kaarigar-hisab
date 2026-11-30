@@ -15,6 +15,7 @@ from sqlmodel import Session, col, select
 from app.ledger import engine as le
 from app.models import PaymentClaim, ShareLink, VoiceLog, Worker, utcnow
 from app.services.compose import PendingEvent
+from app.services.karkhana_view import OrderSummary, all_orders_any
 from app.services.ledger_view import ContractorLedger, load_ledgers
 from app.services.snapshot import build_snapshot, canonical_json, snapshot_hash
 
@@ -42,6 +43,38 @@ def create_link(
     session.add(link)
     session.commit()
     return link
+
+
+def bill_snapshot(worker: Worker, order: OrderSummary) -> dict:
+    """The bill's numbers as sent, frozen the same way as a statement."""
+    return {
+        "kind": "bill", "order_id": order.id, "seller": worker.business_name or worker.name,
+        "buyer": order.buyer, "item": order.item, "quantity": order.quantity,
+        "rate": str(le.money(order.sell_rate)), "total": str(order.margin.revenue),
+        "received": str(order.received), "balance": str(order.balance),
+        "due": order.due.isoformat(),
+    }  # fmt: skip
+
+
+def create_bill_link(
+    session: Session, worker: Worker, order: OrderSummary, lang: str, now: dt.datetime
+) -> ShareLink:
+    """A bill for one order, sent to the buyer; only when he taps Send."""
+    assert worker.id is not None
+    snapshot = bill_snapshot(worker, order)
+    link = ShareLink(
+        public_id=secrets.token_urlsafe(16), worker_id=worker.id, contractor_id=order.buyer_id,
+        kind="bill", lang=lang, snapshot_json=canonical_json(snapshot),
+        snapshot_hash=snapshot_hash(snapshot), created_at=now,
+        expires_at=now + dt.timedelta(days=LINK_DAYS),
+    )  # fmt: skip
+    session.add(link)
+    session.commit()
+    return link
+
+
+def bill_order_id(link: ShareLink) -> int | None:
+    return json.loads(link.snapshot_json).get("order_id") if link.kind == "bill" else None
 
 
 def get_live(session: Session, public_id: str, now: dt.datetime) -> ShareLink | None:
@@ -82,7 +115,14 @@ def _ledger(session: Session, link: ShareLink) -> ContractorLedger | None:
 
 
 def current_due(session: Session, link: ShareLink) -> Decimal:
-    """Live due from the ledger, so a UPI request never asks for money already paid."""
+    """Live due from the ledger, so a UPI request never asks for money already paid.
+    For a bill, the live balance of that one order."""
+    order_id = bill_order_id(link)
+    if order_id is not None:
+        ledgers = load_ledgers(session, link.worker_id)
+        summary = next((o for o in all_orders_any(ledgers, dt.date.today()) if o.id == order_id),
+                       None)  # fmt: skip
+        return summary.balance if summary else Decimal(0)
     ledger = _ledger(session, link)
     if ledger is None:
         return Decimal(0)
@@ -155,9 +195,11 @@ def claim_pending(session: Session, worker_id: int, claim_id: int) -> PendingEve
     session.add(claim)
     session.commit()
     assert log.id is not None
+    # A bill's payment is money in from the buyer, against that order.
     return PendingEvent(
-        kind="payment", log_id=log.id, contractor_id=link.contractor_id, amount=claim.amount
-    )
+        kind="payment", log_id=log.id, contractor_id=link.contractor_id, amount=claim.amount,
+        order_id=bill_order_id(link), new_kind="buyer" if link.kind == "bill" else "contractor",
+    )  # fmt: skip
 
 
 def settle_claim_for_log(session: Session, log_id: int) -> None:

@@ -10,7 +10,7 @@ from app.db import DbSession
 from app.i18n import LANGUAGES, get_strings
 from app.models import utcnow
 from app.services import sharing
-from app.services.parchi_page import public_parchi
+from app.services.parchi_page import public_bill, public_parchi
 from app.services.ratelimit import RateLimiter
 from app.web import render
 
@@ -44,9 +44,12 @@ def view(request: Request, public_id: str, session: DbSession, lang: str = "") -
         return _gone(request, lang)
     sharing.record_view(session, link, utcnow())
     lang = _lang(lang, link.lang)
-    page = public_parchi(session, link, get_strings(lang))
-    response = render(request, "pages/public_parchi.html", lang, p=page, public_id=public_id,
-                      languages=LANGUAGES, reasons=sharing.REASONS)  # fmt: skip
+    if link.kind == "bill":
+        page, template = public_bill(session, link, get_strings(lang)), "pages/public_bill.html"
+    else:
+        page, template = public_parchi(session, link, get_strings(lang)), "pages/public_parchi.html"
+    response = render(request, template, lang, p=page, public_id=public_id, languages=LANGUAGES,
+                      reasons=sharing.REASONS)  # fmt: skip
     response.headers.update(PRIVATE_HEADERS)
     return response
 

@@ -1,6 +1,27 @@
 {% from "partials/ui.html" import empty_state %}
 <div id="contractor-list">
-  {% if cards %}
+  {% if kind == "buyer" %}
+  {% if buyers %}
+  <ul class="space-y-3">
+    {% for b in buyers %}
+    <li>
+      <a href="/contractors/{{ b.id }}" class="flex items-center justify-between gap-3 rounded-card border border-border bg-surface p-5 hover:border-brand">
+        <span>
+          <span class="block text-h2 font-semibold">{{ b.name }}</span>
+          <span class="block text-caption text-text-muted">{{ t.open_orders.format(n=b.open_orders) }}</span>
+        </span>
+        <span class="text-right">
+          <span class="block text-caption text-text-muted">{{ t.lena }}</span>
+          <span class="num block text-h1 font-semibold text-success">{{ b.due | inr }}</span>
+        </span>
+      </a>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  {{ empty_state(t.empty_buyers, t.example_phrase_karkhana) }}
+  {% endif %}
+  {% elif cards %}
   <ul class="space-y-3">
     {% for card in cards %}<li>{% include "partials/contractor_card.html" %}</li>{% endfor %}
   </ul>

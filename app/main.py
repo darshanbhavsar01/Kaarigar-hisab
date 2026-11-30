@@ -10,8 +10,18 @@ from sqlmodel import Session
 
 from app.config import get_settings
 from app.db import get_engine, init_db
-from app.routers import compose, media, onboarding, pages, parchi_link, phase7, pin, trust
-from app.seed import seed_demo, seed_samples
+from app.routers import (
+    compose,
+    karkhana,
+    media,
+    onboarding,
+    pages,
+    parchi_link,
+    phase7,
+    pin,
+    trust,
+)
+from app.seed import seed_demo, seed_karkhana_demo, seed_samples
 from app.web import (
     APP_DIR,
     UNLOCK_COOKIE,
@@ -28,6 +38,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     if get_settings().seed_demo_data:
         with Session(get_engine()) as session:
             seed_demo(session)
+            seed_karkhana_demo(session)
             seed_samples(session)
     yield
 
@@ -84,6 +95,7 @@ def create_app() -> FastAPI:
     app.include_router(phase7.router)
     app.include_router(parchi_link.router)
     app.include_router(trust.router)
+    app.include_router(karkhana.router)
     app.include_router(pages.router)
     return app
 

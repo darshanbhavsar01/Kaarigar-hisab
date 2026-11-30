@@ -31,7 +31,13 @@ def confirm(p: "PendingEvent", name: str, ts: Strings, ask: bool = True) -> str:
     """Read-back for one action; ends with "Is this correct?" unless `ask` is False (a
     multi-action sheet asks once at the end)."""
     parts: list[str] = []
-    if p.kind == "material_received":
+    if p.kind == "order_created":
+        rate = money(p.rate or Decimal(0), ts)
+        said = ts["say_order_created"].format(buyer=name, pieces=p.pieces, item=p.item, rate=rate)
+        parts.append(said)
+    elif p.kind == "order_cost":
+        parts.append(ts["say_cost"].format(amount=money(p.amount or Decimal(0), ts)))
+    elif p.kind == "material_received":
         rate = money(p.rate or Decimal(0), ts)
         parts.append(ts["say_received"].format(contractor=name, pieces=p.pieces, item=p.item,
                                                rate=rate))  # fmt: skip

@@ -1,0 +1,51 @@
+{
+  "text": "Sapna Sarees ke order mein 800 ka dhaga laga, aur Meena ne 60 piece wapas diye, 5 reject",
+  "provider": "groq:openai/gpt-oss-120b",
+  "output": {
+    "actions": [
+      {
+        "event_type": "order_cost",
+        "contractor_name": null,
+        "item": null,
+        "pieces": null,
+        "rejected_pieces": null,
+        "rate_per_piece": null,
+        "amount": 800.0,
+        "deduction_amount": null,
+        "deduction_reason": null,
+        "material_returned": null,
+        "query_type": null,
+        "buyer_name": null,
+        "order_ref": "Sapna Sarees",
+        "due_said": null,
+        "description": "Dhaga",
+        "date_said": null,
+        "missing_fields": [],
+        "language_detected": "hinglish",
+        "confidence": 0.0
+      },
+      {
+        "event_type": "work_returned",
+        "contractor_name": "Meena",
+        "item": null,
+        "pieces": 60,
+        "rejected_pieces": 5,
+        "rate_per_piece": null,
+        "amount": null,
+        "deduction_amount": null,
+        "deduction_reason": null,
+        "material_returned": null,
+        "query_type": null,
+        "buyer_name": null,
+        "order_ref": null,
+        "due_said": null,
+        "description": null,
+        "date_said": null,
+        "missing_fields": [],
+        "language_detected": "hinglish",
+        "confidence": 0.0
+      }
+    ],
+    "language_detected": "hinglish"
+  }
+}

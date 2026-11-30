@@ -2,14 +2,23 @@
 {% from "partials/ui.html" import icon %}
 {% block content %}
 <header class="pt-8">
-  <h1 class="text-h1 font-semibold">{{ t.contractors_title }}</h1>
+  <h1 class="text-h1 font-semibold">{{ t.people_title if book == "karkhana" else t.contractors_title }}</h1>
 </header>
+{% if book == "karkhana" %}
+<nav class="mt-4 grid grid-cols-2 gap-2" aria-label="{{ t.people_title }}">
+  {% for code, label in (("karigar", t.tab_karigars), ("buyer", t.tab_buyers)) %}
+  <a href="/contractors?kind={{ code }}" {% if kind == code %}aria-current="true"{% endif %}
+     class="flex min-h-12 items-center justify-center rounded-btn border text-body font-semibold {{ 'border-brand bg-brand-soft text-brand' if kind == code else 'border-border bg-surface' }}">{{ label }}</a>
+  {% endfor %}
+</nav>
+{% endif %}
 <form class="relative mt-4" action="/contractors" role="search">
+  {% if kind %}<input type="hidden" name="kind" value="{{ kind }}">{% endif %}
   <label for="q" class="sr-only">{{ t.search_placeholder }}</label>
   <span class="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-text-muted">{{ icon("search", "size-5") }}</span>
   {# HTMX: re-fetch just the list 300 ms after typing stops. #}
   <input id="q" name="q" type="search" value="{{ q }}" placeholder="{{ t.search_placeholder }}"
-         hx-get="/contractors" hx-trigger="input changed delay:300ms, search"
+         hx-get="/contractors" hx-trigger="input changed delay:300ms, search" hx-include="closest form"
          hx-target="#contractor-list" hx-swap="outerHTML" hx-push-url="true"
          class="block min-h-12 w-full rounded-btn border border-border bg-surface pl-12 pr-4 text-body focus:border-brand focus:outline-none">
 </form>

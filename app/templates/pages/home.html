@@ -20,24 +20,7 @@
   {% endif %}
 </section>
 
-{% if trust.claims %}
-<section class="mt-4 space-y-3" aria-labelledby="claims-title">
-  <h2 id="claims-title" class="sr-only">{{ t.claims_title }}</h2>
-  {% for claim in trust.claims %}
-  <div class="rounded-card bg-warning-soft p-4">
-    <p class="flex items-start gap-3 text-body"><span class="text-warning">{{ icon("banknote") }}</span>{{ claim.text }}</p>
-    <div class="mt-3 grid grid-cols-2 gap-2">
-      {# Opens the normal payment confirm sheet; only her confirm there saves money. #}
-      <button type="button" hx-post="/claims/{{ claim.id }}/review" hx-target="#compose-result"
-              class="min-h-12 rounded-btn bg-brand text-label font-semibold text-white">{{ t.claim_yes }}</button>
-      <form method="post" action="/claims/{{ claim.id }}/dismiss">
-        <button type="submit" class="min-h-12 w-full rounded-btn border border-border bg-surface text-label font-medium">{{ t.claim_no }}</button>
-      </form>
-    </div>
-  </div>
-  {% endfor %}
-</section>
-{% endif %}
+{% include "partials/trust_claims.html" %}
 
 <a href="/parchi" class="mt-3 flex min-h-14 items-center gap-3 rounded-card border border-border bg-surface px-5 text-body font-medium">
   <span class="text-brand">{{ icon("camera") }}</span>{{ t.parchi_title }}
@@ -55,22 +38,7 @@
 </section>
 {% endif %}
 
-{% if trust.replies %}
-<section class="mt-6" aria-labelledby="replies-title">
-  <h2 id="replies-title" class="text-h2 font-semibold">{{ t.replies_title }}</h2>
-  <ul class="mt-3 divide-y divide-border rounded-card border border-border bg-surface">
-    {% for r in trust.replies %}
-    <li>
-      <a href="/contractors/{{ r.contractor_id }}" class="flex min-h-14 items-center gap-3 px-4 py-3">
-        <span class="{{ 'text-success' if r.agreed else 'text-warning' }}">{{ icon("check" if r.agreed else "circle-alert") }}</span>
-        <span class="flex-1 text-body">{{ r.text }}</span>
-        <span class="text-caption text-text-muted">{{ r.date | fdate(lang) }}</span>
-      </a>
-    </li>
-    {% endfor %}
-  </ul>
-</section>
-{% endif %}
+{% include "partials/trust_replies.html" %}
 
 <section class="mt-6" aria-labelledby="recent-title">
   <h2 id="recent-title" class="text-h2 font-semibold">{{ t.recent_title }}</h2>

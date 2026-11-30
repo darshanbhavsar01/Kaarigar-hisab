@@ -13,7 +13,11 @@ from pydantic import BaseModel, Field, model_validator
 
 from app.ledger.engine import ContractorSummary
 
-EventType = Literal["material_received", "work_returned", "rejected", "payment", "query", "unknown"]
+EventType = Literal[
+    "material_received", "work_returned", "rejected", "payment", "query", "unknown",
+    # Karkhana mode (a workshop owner's book)
+    "order_created", "work_given", "payment_received", "order_cost",
+]  # fmt: skip
 QueryType = Literal["due", "earnings_month", "top_rejection"]
 
 
@@ -39,6 +43,14 @@ class ParsedEvent(BaseModel):
         None, description="for rejections: did the contractor give the rejected material back"
     )
     query_type: QueryType | None = None
+    buyer_name: str | None = Field(None, description="karkhana: the customer who ordered or paid")
+    order_ref: str | None = Field(
+        None, description='karkhana: which order: "this" for "ismein se / iske liye", or a buyer'
+    )
+    due_said: str | None = Field(
+        None, description='karkhana: delivery day as said ("15 Dec tak", "parso tak")'
+    )
+    description: str | None = Field(None, description="karkhana order_cost: what it was for")
     date_said: str | None = Field(
         None, description='day exactly as said ("kal", "parso", "10 Dec", "somvar"), else null'
     )

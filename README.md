@@ -45,7 +45,9 @@ uvicorn app.main:app --reload
 Open http://localhost:8000. Health check: http://localhost:8000/healthz.
 
 On the first screen, tap **Demo dekhiye (Sunita ben)** to open the seeded demo ledger
-(Rameshbhai due ₹640), or pick a language and enter a name to start an empty one.
+(Rameshbhai due ₹640), or **Demo dekhiye (Rameshbhai ka karkhana)** for the same story
+from the workshop's side (orders, karigars, buyers; Sunita's due is the same ₹640), or
+pick a language, enter a name and choose "I do the work" / "I run a karkhana".
 The local database is `data/kaarigar.db`; delete it to start fresh, or use
 Settings -> "Demo dobara shuru karo" to reset only the demo ledger.
 

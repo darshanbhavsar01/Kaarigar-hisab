@@ -8,9 +8,10 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from app.db import DbSession
 from app.i18n import LANGUAGES, get_strings
+from app.ledger.engine import ZERO
 from app.models import Worker
 from app.seed import reset_demo
-from app.services import dictionary, ledger_view, sharing, trust_view, upi
+from app.services import dictionary, karkhana_view, ledger_view, sharing, trust_view, upi
 from app.services.earnings import earnings_view
 from app.web import current_worker, forget_worker, remember_worker, render
 
@@ -26,8 +27,15 @@ def _wid(worker: Worker) -> int:
 @router.get("/", response_class=HTMLResponse)
 def home(request: Request, worker: CurrentWorker, session: DbSession) -> HTMLResponse:
     t = get_strings(worker.language)
-    view = ledger_view.home_view(session, _wid(worker), worker.name, t)
     trust = trust_view.home_trust(session, _wid(worker), t)
+    if worker.mode == "karkhana":
+        ledgers = ledger_view.load_ledgers(session, _wid(worker))
+        view = karkhana_view.karkhana_home(ledgers, worker.name, t, dt.date.today())
+        response = render(request, "pages/karkhana_home.html", worker.language, nav="home",
+                          view=view, trust=trust, today=dt.date.today())  # fmt: skip
+        sharing.mark_replies_seen(session, trust.unseen)
+        return response
+    view = ledger_view.home_view(session, _wid(worker), worker.name, t)
     response = render(request, "pages/home.html", worker.language, nav="home", view=view,
                       trust=trust, today=dt.date.today())  # fmt: skip
     # The reply toast shows once; the reply stays in the list below.
@@ -37,9 +45,11 @@ def home(request: Request, worker: CurrentWorker, session: DbSession) -> HTMLRes
 
 @router.get("/contractors", response_class=HTMLResponse)
 def contractors(
-    request: Request, worker: CurrentWorker, session: DbSession, q: str = ""
+    request: Request, worker: CurrentWorker, session: DbSession, q: str = "", kind: str = ""
 ) -> HTMLResponse:
     t = get_strings(worker.language)
+    if worker.mode == "karkhana":
+        return _people(request, worker, session, q, kind if kind == "buyer" else "karigar")
     cards = ledger_view.contractor_cards(session, _wid(worker), t, q)
     # HTMX search swaps only the list; a normal visit gets the full page.
     template = (
@@ -48,6 +58,24 @@ def contractors(
         else ("pages/contractors.html")
     )
     return render(request, template, worker.language, nav="contractors", cards=cards, q=q)
+
+
+def _people(
+    request: Request, worker: Worker, session: DbSession, q: str, kind: str
+) -> HTMLResponse:
+    """Karkhana mode: his karigars (same cards as her contractors) or his buyers."""
+    t = get_strings(worker.language)
+    if kind == "buyer":
+        ledgers = ledger_view.load_ledgers(session, _wid(worker))
+        cards, buyers = [], karkhana_view.buyer_cards(ledgers, q)
+    else:
+        cards, buyers = ledger_view.contractor_cards(session, _wid(worker), t, q, "karigar"), []
+    template = (
+        "partials/contractor_list.html" if "HX-Request" in request.headers
+        else "pages/contractors.html"
+    )  # fmt: skip
+    return render(request, template, worker.language, nav="contractors", cards=cards, q=q,
+                  buyers=buyers, kind=kind, book="karkhana")  # fmt: skip
 
 
 @router.get("/contractors/{contractor_id}", response_class=HTMLResponse)
@@ -61,9 +89,27 @@ def contractor_detail(
     )
     if detail is None or ledger is None:
         raise HTTPException(status_code=404)
+    if ledger.kind == "buyer":
+        return _buyer(request, worker, session, ledger)
     trust = trust_view.contractor_trust(session, _wid(worker), ledger, t)
     return render(request, "pages/contractor_detail.html", worker.language, nav="contractors",
-                  d=detail, trust=trust)  # fmt: skip
+                  d=detail, trust=trust, book=worker.mode)  # fmt: skip
+
+
+def _buyer(
+    request: Request, worker: Worker, session: DbSession, ledger: ledger_view.ContractorLedger
+) -> HTMLResponse:
+    ledgers = ledger_view.load_ledgers(session, _wid(worker))
+    orders = [
+        o for o in karkhana_view.all_orders_any(ledgers, dt.date.today()) if o.buyer_id == ledger.id
+    ]
+    due = karkhana_view.buyer_dues(ledgers)[ledger.id]
+    payments = sorted(ledger.payments, key=lambda p: (p.date, p.id or 0), reverse=True)
+    # Paid more than ordered so far: show it as an advance, never as a negative due.
+    advance = -due if due < 0 else None
+    return render(request, "pages/buyer_detail.html", worker.language, nav="contractors",
+                  buyer=ledger.contractor, orders=orders, due=max(due, ZERO), advance=advance,
+                  payments=payments)  # fmt: skip
 
 
 @router.get("/earnings", response_class=HTMLResponse)
@@ -128,7 +174,7 @@ def reset_demo_data(worker: CurrentWorker, session: DbSession) -> RedirectRespon
     """Demo worker only: start a rehearsal from the seeded ledger again."""
     if not worker.is_demo:
         raise HTTPException(status_code=403)
-    fresh = reset_demo(session)
+    fresh = reset_demo(session, mode=worker.mode)
     assert fresh.id is not None
     response = RedirectResponse("/", status_code=303)
     remember_worker(response, fresh.id)
@@ -146,6 +192,20 @@ def set_upi(
     session.add(worker)
     session.commit()
     return RedirectResponse("/settings?upi=saved", status_code=303)
+
+
+@router.post("/settings/mode")
+def set_mode(
+    worker: CurrentWorker, session: DbSession, mode: Annotated[str, Form()],
+    business_name: Annotated[str, Form()] = "",
+) -> RedirectResponse:  # fmt: skip
+    """Her own book (karigar) or a workshop owner's book (karkhana)."""
+    if mode in {"karigar", "karkhana"}:
+        worker.mode = mode
+    worker.business_name = " ".join(business_name.split())[:60] or worker.business_name
+    session.add(worker)
+    session.commit()
+    return RedirectResponse("/settings", status_code=303)
 
 
 @router.post("/settings/organiser")

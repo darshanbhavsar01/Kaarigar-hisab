@@ -90,3 +90,40 @@ def _build(year: int, month: int, day: int, today: dt.date) -> dt.date | None:
 
 def _not_future(when: dt.date, today: dt.date) -> dt.date | None:
     return when if when <= today else None
+
+
+IN_DAYS = re.compile(r"(\d{1,3})\s*(?:din|dino|day|days|દિવસ|दिन)")
+
+
+def resolve_due(said: str | None, today: dt.date) -> dt.date | None:
+    """A delivery day, looking forward: "kal tak" is tomorrow, "somvar" the next Monday,
+    "10 din mein" ten days on, "10 Dec" this year or next. None when not said or unclear
+    (then compose asks)."""
+    if not said or not said.strip():
+        return None
+    text = " ".join(said.translate(DIGITS).casefold().split())
+    if ISO.match(text):
+        when = dt.date.fromisoformat(text)
+        return when if when >= today else None
+    if match := IN_DAYS.search(text):
+        return today + dt.timedelta(days=int(match.group(1)))
+    back = _relative(text, today)
+    if back is not None:  # the same words point forward for a delivery day
+        return today + (today - back)
+    for word, weekday in WEEKDAYS.items():
+        if re.search(rf"(?<!\w){re.escape(word)}(?!\w)", text):
+            return today + dt.timedelta(days=(weekday - today.weekday()) % 7 or 7)
+    past = _day_month(text, today) or _numeric(text, today)
+    return None if past is None else _ahead(past, today)
+
+
+def _ahead(past: dt.date, today: dt.date) -> dt.date | None:
+    """The same day and month on or after today."""
+    for year in (today.year, today.year + 1):
+        try:
+            when = past.replace(year=year)
+        except ValueError:
+            continue
+        if when >= today:
+            return when
+    return None

@@ -41,10 +41,16 @@ def test_add_missing_columns_upgrades_old_database(tmp_path: Path) -> None:
                           "is_demo BOOLEAN, created_at DATETIME)"))  # fmt: skip
         conn.execute(text("INSERT INTO worker (name, is_demo) VALUES ('Old', 0)"))
     added = add_missing_columns(engine)
-    assert set(added) == {"worker.area", "worker.share_with_organiser", "worker.is_sample"}
+    assert set(added) == {
+        "worker.area",
+        "worker.share_with_organiser",
+        "worker.is_sample",
+        "worker.mode",
+        "worker.business_name",
+    }
     with engine.begin() as conn:
-        row = conn.execute(text("SELECT share_with_organiser, is_sample FROM worker")).one()
-    assert tuple(row) == (0, 0)
+        row = conn.execute(text("SELECT share_with_organiser, is_sample, mode FROM worker")).one()
+    assert tuple(row) == (0, 0, "karigar")
     assert add_missing_columns(engine) == []  # idempotent
     assert "area" in {c["name"] for c in inspect(engine).get_columns("worker")}
 

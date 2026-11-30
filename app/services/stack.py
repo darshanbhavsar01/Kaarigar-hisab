@@ -17,9 +17,17 @@ from pydantic import BaseModel
 from app.i18n import Strings
 from app.i18n.date_words import DIGITS
 from app.ledger.engine import ZERO
-from app.models import Batch, Contractor, Payment, Rejection, ReturnEntry
+from app.models import (
+    Batch,
+    Contractor,
+    CustomerOrder,
+    OrderCost,
+    Payment,
+    Rejection,
+    ReturnEntry,
+)
 from app.schemas import ParsedEvent
-from app.services import compose, dates
+from app.services import compose, dates, karkhana_compose
 from app.services.compose import Ask, Draft, Notice, PendingEvent, Ready
 from app.services.ledger_view import ContractorLedger
 
@@ -61,15 +69,17 @@ class StackAsk:
 @dataclass(frozen=True)
 class StackReady:
     steps: list[Step]
+    final: list[ContractorLedger]  # as they would stand after every action (for margins)
 
 
 StackOutcome = StackAsk | StackReady | Notice
 
 
 def new_stack(
-    text: str, log_id: int, actions: list[ParsedEvent], contractor_id: int | None = None
-) -> Stack:
-    drafts = [Draft(text=text, event=a, log_id=log_id) for a in actions]
+    text: str, log_id: int, actions: list[ParsedEvent], contractor_id: int | None = None,
+    mode: str = "karigar",
+) -> Stack:  # fmt: skip
+    drafts = [Draft(text=text, event=a, log_id=log_id, mode=mode) for a in actions]
     if drafts and contractor_id is not None:  # a contractor chip tapped before re-asking
         drafts[0] = drafts[0].model_copy(update={"contractor_id": contractor_id})
     return Stack(text=text, log_id=log_id, drafts=drafts)
@@ -82,7 +92,8 @@ def resolve_stack(
     today = today or dt.date.today()
     current, steps, total = ledgers, [], len(stack.drafts)
     for i, draft in enumerate(stack.drafts):
-        outcome = compose.resolve(draft, current, t, today)
+        resolver = karkhana_compose.resolve if draft.mode == "karkhana" else compose.resolve
+        outcome = resolver(draft, current, t, today)
         if isinstance(outcome, Ask):
             return StackAsk(outcome, i, total)
         if isinstance(outcome, Notice):
@@ -92,7 +103,7 @@ def resolve_stack(
         pending = outcome.pending.model_copy(update={"slot": i})
         steps.append(Step(pending, current))
         current = simulate(current, pending, today)
-    return StackReady(steps)
+    return StackReady(steps, current)
 
 
 def placeholder(slot: int) -> int:
@@ -100,18 +111,24 @@ def placeholder(slot: int) -> int:
     return -(slot + 1)
 
 
+def bases(p: PendingEvent) -> list[int]:
+    """Earlier actions this one builds on (a contractor, batch or order they create)."""
+    ids = (p.contractor_id, p.batch_id, p.order_id)
+    return sorted({-i - 1 for i in ids if i is not None and i < 0})
+
+
 def depends_on(p: PendingEvent) -> int | None:
-    """The earlier action this one builds on (a contractor or batch it creates), if any."""
-    ids = [i for i in (p.contractor_id, p.batch_id) if i is not None and i < 0]
-    return -max(ids) - 1 if ids else None
+    """The first earlier action this one builds on, for the note on its card."""
+    found = bases(p)
+    return found[0] if found else None
 
 
 def broken_dependency(items: list[PendingEvent], kept: set[int]) -> tuple[int, int] | None:
     """(action, the action it needs) when she kept one but removed what it builds on."""
     for p in items:
-        base = depends_on(p)
-        if p.slot in kept and base is not None and base not in kept:
-            return p.slot, base
+        missing = [b for b in bases(p) if b not in kept]
+        if p.slot in kept and missing:
+            return p.slot, missing[0]
     return None
 
 
@@ -119,6 +136,7 @@ def _copy(ledger: ContractorLedger) -> ContractorLedger:
     return dataclasses.replace(
         ledger, batches=list(ledger.batches), returns=list(ledger.returns),
         rejections=list(ledger.rejections), payments=list(ledger.payments),
+        orders=list(ledger.orders), costs=list(ledger.costs),
     )  # fmt: skip
 
 
@@ -128,18 +146,22 @@ def simulate(
     """The ledgers as they would be after `p`, in memory only."""
     when, out = p.date or today, [_copy(x) for x in ledgers]
     target = next((x for x in out if x.id == p.contractor_id), None)
-    if target is None:  # a new contractor named in this sentence
-        name = p.new_contractor or ""
-        target = ContractorLedger(Contractor(id=placeholder(p.slot), worker_id=0, name=name))
+    if target is None:  # a new contractor, karigar or buyer named in this sentence
+        new = Contractor(id=placeholder(p.slot), worker_id=0, name=p.new_contractor or "",
+                         kind=p.new_kind)  # fmt: skip
+        target = ContractorLedger(new)
         out.append(target)
     if p.kind == "material_received":
         target.batches.append(Batch(
             id=placeholder(p.slot), contractor_id=target.id, item=p.item or "",
-            pieces_in=p.pieces, rate_per_piece=p.rate or ZERO, date=when,
+            pieces_in=p.pieces, rate_per_piece=p.rate or ZERO, date=when, order_id=p.order_id,
         ))  # fmt: skip
     elif p.kind == "payment":
         target.payments.append(Payment(contractor_id=target.id, amount=p.amount or ZERO,
-                                       deduction_amount=p.deduction, date=when))  # fmt: skip
+                                       deduction_amount=p.deduction, date=when,
+                                       order_id=p.order_id))  # fmt: skip
+    elif p.kind in {"order_created", "order_cost"}:
+        _simulate_order(target, p, when)
     else:
         assert p.batch_id is not None
         if p.pieces:
@@ -152,6 +174,19 @@ def simulate(
                 material_returned=bool(p.material_returned),
             ))  # fmt: skip
     return out
+
+
+def _simulate_order(buyer: ContractorLedger, p: PendingEvent, when: dt.date) -> None:
+    if p.kind == "order_created":
+        assert p.due is not None
+        buyer.orders.append(CustomerOrder(
+            id=placeholder(p.slot), worker_id=0, buyer_id=buyer.id, item=p.item or "",
+            quantity=p.pieces, sell_rate=p.rate or ZERO, due_date=p.due, created_at=when,
+        ))  # fmt: skip
+    else:
+        assert p.order_id is not None
+        buyer.costs.append(OrderCost(order_id=p.order_id, description=p.description or "",
+                                     amount=p.amount or ZERO, date=when))  # fmt: skip
 
 
 def answer(stack: Stack, field: str, value: str) -> Stack:

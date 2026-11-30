@@ -1,10 +1,19 @@
 {% from "partials/ui.html" import icon %}
+{% if request.state.mode == "karkhana" %}
+{% set tabs = [
+  ("home", "/", "house", t.nav_home),
+  ("orders", "/orders", "file-text", t.nav_orders),
+  ("contractors", "/contractors", "users", t.nav_people),
+  ("settings", "/settings", "settings", t.nav_settings),
+] %}
+{% else %}
 {% set tabs = [
   ("home", "/", "house", t.nav_home),
   ("contractors", "/contractors", "users", t.nav_contractors),
   ("earnings", "/earnings", "wallet", t.nav_earnings),
   ("settings", "/settings", "settings", t.nav_settings),
 ] %}
+{% endif %}
 <nav class="fixed inset-x-0 bottom-0 z-20 mx-auto max-w-[480px] border-t border-border bg-surface" aria-label="Main">
   <ul class="grid grid-cols-4">
     {% for key, href, ico, label in tabs %}

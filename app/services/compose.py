@@ -31,12 +31,16 @@ class Draft(BaseModel):
     event: ParsedEvent
     log_id: int
     contractor_id: int | None = None  # set when she taps a contractor chip
+    order_id: int | None = None  # karkhana: set when he taps an order chip
+    mode: str = "karigar"  # whose book: "karigar" (hers) or "karkhana" (his)
 
 
 class PendingEvent(BaseModel):
     """A fully resolved event, carried in the signed confirm token until she says yes."""
 
-    kind: Literal["material_received", "work_returned", "rejected", "payment"]
+    kind: Literal[
+        "material_received", "work_returned", "rejected", "payment", "order_created", "order_cost"
+    ]
     log_id: int
     contractor_id: int | None = None
     new_contractor: str | None = None
@@ -52,6 +56,11 @@ class PendingEvent(BaseModel):
     material_returned: bool | None = None
     date: dt.date | None = None  # resolved from date_said; None means today
     slot: int = 0  # position in a multi-action sentence
+    # Karkhana mode
+    new_kind: str = "contractor"  # kind of a contractor row this event creates
+    order_id: int | None = None  # batch, payment or cost linked to an order
+    due: dt.date | None = None  # order_created: delivery day
+    description: str | None = None  # order_cost
 
 
 @dataclass(frozen=True)
@@ -79,7 +88,10 @@ class Notice:
 
 
 Outcome = Ask | Ready | Notice
-ANSWER_FIELDS = {"contractor_id", "pieces", "rate", "item", "material_returned", "amount", "date"}
+ANSWER_FIELDS = {
+    "contractor_id", "pieces", "rate", "item", "material_returned", "amount", "date", "due",
+    "order_id",
+}  # fmt: skip
 
 
 def to_money(value: float) -> Decimal:
@@ -153,9 +165,13 @@ def resolve(
             outcome = _payment(draft, ledgers, t)
         case _:
             return Notice(t["err_not_understood"])
+    return finish_date(draft, outcome, t, today or dt.date.today())
+
+
+def finish_date(draft: Draft, outcome: Outcome, t: Strings, today: dt.date) -> Outcome:
+    """Last step for any ready event: the day it happened (today unless she said one)."""
     if not isinstance(outcome, Ready):
         return outcome
-    today = today or dt.date.today()
     when = dates.resolve(draft.event.date_said, today)
     if when is None:  # a day was said but is unclear: ask, never guess
         return Ask("date", t["ask_date"], date_chips(t, today))
@@ -252,8 +268,8 @@ def apply_answer(draft: Draft, field: str, value: str) -> Draft:
     """A tapped chip fills exactly the field that was asked. Raises ValueError if invalid."""
     if field not in ANSWER_FIELDS:
         raise ValueError(field)
-    if field == "contractor_id":
-        return draft.model_copy(update={"contractor_id": int(value)})
+    if field in {"contractor_id", "order_id"}:
+        return draft.model_copy(update={field: int(value)})
     update: dict[str, object]
     try:
         match field:
@@ -268,6 +284,8 @@ def apply_answer(draft: Draft, field: str, value: str) -> Draft:
                 update = {"item": value.strip()[:60] or None}
             case "date":
                 update = {"date_said": dt.date.fromisoformat(value).isoformat()}
+            case "due":
+                update = {"due_said": dt.date.fromisoformat(value).isoformat()}
             case _:
                 update = {"material_returned": value == "true"}
     except InvalidOperation as exc:

@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% from "partials/ui.html" import icon %}
+{% block title %}{{ buyer.name }} · {{ t.app_name }}{% endblock %}
+{% block bottom_pad %}pb-64{% endblock %}
+{% block content %}
+<a href="/contractors?kind=buyer" class="mt-4 inline-flex min-h-12 items-center text-label font-medium text-text-muted">
+  {{ icon("chevron-left", "size-5") }}{{ t.back }}
+</a>
+<header class="rounded-card border border-border bg-surface p-5">
+  <h1 class="text-h1 font-semibold">{{ buyer.name }}</h1>
+  <p class="mt-4 text-label font-medium text-text-muted">{{ t.lena }}</p>
+  <p class="num text-display text-success">{{ due | inr }}</p>
+  {% if advance %}<p class="text-label text-text-muted">{{ t.buyer_advance.format(amount=advance | inr) }}</p>{% endif %}
+</header>
+
+<section class="mt-6" aria-labelledby="orders-title">
+  <h2 id="orders-title" class="text-h2 font-semibold">{{ t.orders_title }}</h2>
+  {% if orders %}
+  <ul class="mt-3 space-y-3">{% for o in orders %}<li>{% include "partials/order_card.html" %}</li>{% endfor %}</ul>
+  {% else %}
+  <p class="mt-3 text-body text-text-muted">{{ t.empty_orders }}</p>
+  {% endif %}
+</section>
+
+<section class="mt-6" aria-labelledby="pay-title">
+  <h2 id="pay-title" class="text-h2 font-semibold">{{ t.payments_title }}</h2>
+  {% if payments %}
+  <ul class="mt-3 divide-y divide-border rounded-card border border-border bg-surface">
+    {% for p in payments %}
+    <li class="flex min-h-12 items-center gap-3 px-4 py-2">
+      <span class="text-success">{{ icon("banknote", "size-5") }}</span>
+      <span class="num flex-1 text-body font-semibold">{{ p.amount | inr }}</span>
+      <span class="text-caption text-text-muted">{{ p.date | fdate(lang) }}</span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="mt-3 text-body text-text-muted">{{ t.no_payments }}</p>
+  {% endif %}
+</section>
+{% endblock %}
+{% block composer %}{% include "partials/composer.html" %}{% endblock %}

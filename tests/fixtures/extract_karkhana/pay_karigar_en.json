@@ -1,0 +1,51 @@
+{
+  "text": "Paid Farida 500 rupees today and Meera Boutique sent 2000",
+  "provider": "groq:openai/gpt-oss-120b",
+  "output": {
+    "actions": [
+      {
+        "event_type": "payment",
+        "contractor_name": "Farida",
+        "item": null,
+        "pieces": null,
+        "rejected_pieces": null,
+        "rate_per_piece": null,
+        "amount": 500.0,
+        "deduction_amount": null,
+        "deduction_reason": null,
+        "material_returned": null,
+        "query_type": null,
+        "buyer_name": null,
+        "order_ref": null,
+        "due_said": null,
+        "description": null,
+        "date_said": "today",
+        "missing_fields": [],
+        "language_detected": null,
+        "confidence": 0.0
+      },
+      {
+        "event_type": "payment_received",
+        "contractor_name": null,
+        "item": null,
+        "pieces": null,
+        "rejected_pieces": null,
+        "rate_per_piece": null,
+        "amount": 2000.0,
+        "deduction_amount": null,
+        "deduction_reason": null,
+        "material_returned": null,
+        "query_type": null,
+        "buyer_name": "Meera Boutique",
+        "order_ref": null,
+        "due_said": null,
+        "description": null,
+        "date_said": null,
+        "missing_fields": [],
+        "language_detected": null,
+        "confidence": 0.0
+      }
+    ],
+    "language_detected": "en"
+  }
+}

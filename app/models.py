@@ -3,7 +3,7 @@
 import datetime as dt
 from decimal import Decimal
 
-from sqlalchemy import Column, String, UniqueConstraint
+from sqlalchemy import Column, String, UniqueConstraint, text
 from sqlalchemy.types import TypeDecorator
 from sqlmodel import Field, SQLModel
 
@@ -42,15 +42,48 @@ class Worker(SQLModel, table=True):
     share_with_organiser: bool = Field(default=False, sa_column_kwargs={"server_default": "0"})
     # Anonymous sample workers that give the organiser view enough data in the demo.
     is_sample: bool = Field(default=False, sa_column_kwargs={"server_default": "0"})
+    # Phase 11: "karigar" keeps her own book; "karkhana" runs a workshop ("Malik" in the UI).
+    mode: str = Field(default="karigar", sa_column_kwargs={"server_default": text("'karigar'")})
+    business_name: str | None = None  # karkhana: shown on bills, e.g. "Ramesh Embroidery Works"
     created_at: dt.datetime = Field(default_factory=utcnow)
 
 
 class Contractor(SQLModel, table=True):
+    """The other side of a book: her contractor, or (karkhana mode) a karigar or a buyer."""
+
     id: int | None = Field(default=None, primary_key=True)
     worker_id: int = Field(foreign_key="worker.id", index=True)
     name: str
     phone: str | None = None
+    # contractor (her book) | karigar | buyer (his book). Karigar rows use the same
+    # Batch / Return / Rejection / Payment maths; only the labels change direction.
+    kind: str = Field(default="contractor",
+                      sa_column_kwargs={"server_default": text("'contractor'")})  # fmt: skip
     created_at: dt.datetime = Field(default_factory=utcnow)
+
+
+class CustomerOrder(SQLModel, table=True):
+    """A buyer's order to the karkhana."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    worker_id: int = Field(foreign_key="worker.id", index=True)
+    buyer_id: int = Field(foreign_key="contractor.id", index=True)
+    item: str
+    quantity: int
+    sell_rate: Decimal = Field(sa_column=money_column())
+    due_date: dt.date
+    created_at: dt.date
+    closed_at: dt.date | None = None
+
+
+class OrderCost(SQLModel, table=True):
+    """Material, thread, transport spent on one order (no stock tracking)."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    order_id: int = Field(foreign_key="customerorder.id", index=True)
+    description: str
+    amount: Decimal = Field(sa_column=money_column())
+    date: dt.date
 
 
 class Batch(SQLModel, table=True):
@@ -60,6 +93,7 @@ class Batch(SQLModel, table=True):
     pieces_in: int
     rate_per_piece: Decimal = Field(sa_column=money_column())
     date: dt.date
+    order_id: int | None = Field(default=None, foreign_key="customerorder.id")
 
 
 class ReturnEntry(SQLModel, table=True):
@@ -86,6 +120,8 @@ class Payment(SQLModel, table=True):
     deduction_reason: str | None = None
     deduction_agreed: bool = True
     date: dt.date
+    # A buyer's advance or settlement against one order (karkhana mode).
+    order_id: int | None = Field(default=None, foreign_key="customerorder.id")
 
 
 class WorkDay(SQLModel, table=True):

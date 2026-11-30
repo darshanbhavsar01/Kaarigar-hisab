@@ -22,7 +22,7 @@
         <dd class="num text-h2 font-semibold">{{ card.rejection_rate | pct }}</dd>
       </div>
       <div class="text-right">
-        <dt class="text-caption text-text-muted">{{ t.due }}</dt>
+        <dt class="text-caption text-text-muted">{{ t.due_out if book == "karkhana" else t.due }}</dt>
         <dd>{{ due_amount(card.due, card.status, t, "text-h1 font-semibold") }}</dd>
       </div>
     </dl>

@@ -60,7 +60,7 @@ def agreed_snapshots(links: list[ShareLink], contractor_id: int) -> list[Agreed]
     return [
         agreed_fingerprints(json.loads(x.snapshot_json))
         for x in links
-        if x.contractor_id == contractor_id and x.response == "agreed"
+        if x.contractor_id == contractor_id and x.response == "agreed" and x.kind == "statement"
     ]
 
 
@@ -106,6 +106,16 @@ def _name(session: Session, contractor_id: int) -> str:
     return contractor.name if contractor else ""
 
 
+def order_reply(
+    session: Session, worker_id: int, order_id: int, buyer: str, t: Strings
+) -> ReplyView | None:
+    """The buyer's latest answer to a bill for this order."""
+    links = [x for x in sharing.worker_links(session, worker_id)
+             if sharing.bill_order_id(x) == order_id]  # fmt: skip
+    answered = _answered(links)
+    return _reply(answered[0], buyer, t) if answered else None
+
+
 def contractor_trust(
     session: Session, worker_id: int, ledger: ContractorLedger, t: Strings
 ) -> ContractorTrust:
@@ -122,7 +132,10 @@ def acknowledgements(session: Session, worker_id: int) -> list[Acknowledgement]:
     links = sharing.worker_links(session, worker_id)
     result = []
     for ledger in load_ledgers(session, worker_id):
-        agreed = [x for x in links if x.contractor_id == ledger.id and x.response == "agreed"]
+        agreed = [
+            x for x in links
+            if x.contractor_id == ledger.id and x.response == "agreed" and x.kind == "statement"
+        ]  # fmt: skip
         if not agreed:
             continue
         batches = ledger.batch_inputs()

@@ -9,6 +9,17 @@
     <input id="name" name="name" required maxlength="60" autocomplete="name" autofocus
            placeholder="{{ t.name_placeholder }}"
            class="mt-6 block min-h-14 w-full rounded-btn border border-border bg-surface px-4 text-h2 focus:border-brand focus:outline-none">
+    <fieldset class="mt-6">
+      <legend class="text-label font-medium text-text-muted">{{ t.mode_question }}</legend>
+      <div class="mt-2 grid grid-cols-2 gap-3">
+        {% for code in ("karigar", "karkhana") %}
+        <label class="flex min-h-14 cursor-pointer items-center justify-center rounded-btn border border-border px-2 text-center text-body font-semibold has-[:checked]:border-brand has-[:checked]:bg-brand-soft has-[:checked]:text-brand">
+          <input type="radio" name="mode" value="{{ code }}" class="sr-only" {% if code == "karigar" %}checked{% endif %}>
+          {{ t["mode_" ~ code] }}
+        </label>
+        {% endfor %}
+      </div>
+    </fieldset>
     <button type="submit" class="mt-6 min-h-14 w-full rounded-btn bg-brand text-h2 font-semibold text-white">
       {{ t.start }}
     </button>
