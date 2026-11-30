@@ -83,11 +83,14 @@ class GeminiProvider:
     def generate(
         self, system: str, user: str, schema: type[BaseModel], image: Image | None = None
     ) -> str:
+        # The schema goes in the instructions, not in response_schema: with schema-
+        # constrained decoding (and thinking off) Gemini 2.5 Flash returned every optional
+        # number as null on multi-action sentences. Pydantic still validates the reply,
+        # and an invalid reply fails over to the next provider.
         config = types.GenerateContentConfig(
-            system_instruction=system,
+            system_instruction=f"{system}\n{schema_instruction(schema)}",
             temperature=0,
             response_mime_type="application/json",
-            response_schema=schema,
             thinking_config=_thinking_for(self.model),
         )
         contents: list = [user]
@@ -97,6 +100,11 @@ class GeminiProvider:
         if not response.text:
             raise ProviderError("empty response")
         return response.text
+
+
+def schema_instruction(schema: type[BaseModel]) -> str:
+    shape = json.dumps(schema.model_json_schema(), separators=(",", ":"))
+    return f"Reply with one JSON object that matches this JSON Schema:\n{shape}"
 
 
 def _thinking_for(model: str) -> types.ThinkingConfig:

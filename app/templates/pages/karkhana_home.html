@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "partials/ui.html" import icon, empty_state, suno %}
+{% from "partials/ui.html" import icon, empty_state %}
 {% block bottom_pad %}pb-64{% endblock %}
 {% block content %}
 {# Karkhana Home: what buyers owe him (Lena), what he owes karigars (Dena), orders in
@@ -12,8 +12,9 @@
 {% include "partials/brief.html" %}
 
 <section class="mt-6 rounded-card border border-border bg-surface p-5" aria-label="{{ t.lena }} / {{ t.dena }}">
-  <div class="flex items-start justify-between gap-3">
-    <dl class="grid flex-1 grid-cols-2 gap-3">
+  {# The brief above already speaks these two numbers, so no second Suno here. #}
+  <div>
+    <dl class="grid grid-cols-2 gap-3">
       <div>
         <dt class="text-label font-medium text-text-muted">{{ t.lena }}</dt>
         <dd class="num mt-1 text-display text-success">{{ view.lena | inr }}</dd>
@@ -23,9 +24,10 @@
         <dd class="num mt-1 text-display">{{ view.dena | inr }}</dd>
       </div>
     </dl>
-    {{ suno(view.speech, t) }}
   </div>
 </section>
+
+{% include "partials/home_links.html" %}
 
 {% include "partials/trust_claims.html" %}
 

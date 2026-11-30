@@ -146,7 +146,8 @@ and gives the work out to karigars. For his sentences use these event types:
   who_owes_most: which buyer owes him the most ("sabse zyada kisse lena", "kono sauthi
   vadhare baaki");
   due: how much a buyer owes him or he owes a karigar, or lena / dena in total.
-Never use material_received for him.
+Never use material_received for him. An order_created MUST carry every number said for
+it: "50 saree ka order, 600 rupiya piece" -> pieces=50, item="Saree", rate_per_piece=600.
 Karkhana examples:
 "Meera Boutique se 50 saree ka order aaya, 600 rupiya piece, 15 Dec tak. 5000 advance
 mila. Ismein se 30 Sunita ko diye 150 rupiya, 20 Farida ko 150 rupiya." ->

@@ -1,4 +1,4 @@
-"""Demo ledger for "Sunita ben" (docs/PRODUCT.md section 7).
+"""Demo ledger for "Sunita ben", and the same story from Rameshbhai's karkhana.
 
 Dates are relative to today so the demo looks fresh on any judging day: Rameshbhai's
 work falls on exactly 5 working days in the last 10 days (₹1,340 / 5 = ₹268/day), and
@@ -59,8 +59,9 @@ def seed_demo(session: Session, today: dt.date | None = None) -> Worker:
     today = today or dt.date.today()
     # Hinglish so judges can read it; Settings switches to Gujarati in one tap.
     # Shares with the organiser so the demo organiser view has her numbers too.
+    # A UPI ID so the hisaab link she sends shows a pay-by-UPI QR in the demo.
     worker = Worker(name=DEMO_NAME, language="hinglish", is_demo=True, area=DEMO_AREA,
-                    share_with_organiser=True)  # fmt: skip
+                    share_with_organiser=True, upi_id="sunitaben@okbank")  # fmt: skip
     session.add(worker)
     session.flush()
     assert worker.id is not None
@@ -180,7 +181,7 @@ KARKHANA_BUSINESS = "Ramesh Embroidery Works"
 
 
 def seed_karkhana_demo(session: Session, today: dt.date | None = None) -> Worker:
-    """Rameshbhai's side of the same story (docs/PLAN_V2.md, Phase 11): Sunita ben is
+    """Rameshbhai's side of the same story (karkhana mode): Sunita ben is
     one of his karigars, and his book shows her due as the same ₹640 her book shows.
     One order is at risk (due in 2 days, 20 pieces still with Sunita), one is healthy."""
     existing = session.exec(select(Worker).where(Worker.is_demo, Worker.mode == "karkhana")).first()

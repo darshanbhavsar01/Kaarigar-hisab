@@ -3,7 +3,7 @@
 Her book: every contractor who still owes her. His book: orders past delivery with money
 to collect, and karigar work out for more than 5 days. Both: a sent hisaab with no reply
 for more than 3 days. Each row carries a ready WhatsApp reminder (polite, factual, no
-blame words; DESIGN.md section 6) and the live /p link when one exists. Nothing is sent
+blame words) and the live /p link when one exists. Nothing is sent
 from here: WhatsApp opens only when she taps.
 """
 

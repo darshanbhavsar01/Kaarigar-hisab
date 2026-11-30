@@ -1,4 +1,4 @@
-"""Sunita ben's demo ledger (docs/PRODUCT.md section 7) as plain ledger inputs."""
+"""Sunita ben's demo ledger (app/seed.py) as plain ledger inputs."""
 
 from datetime import date
 from decimal import Decimal as D
@@ -29,7 +29,7 @@ RAMESH_PAYMENTS = (
     PaymentIn(RAMESH, D("300"), date(2026, 11, 11)),
 )
 
-# Previous month, so November's fair-wage figure stays Rameshbhai-only (PLAN.md decision 2).
+# Previous month, so November's fair-wage figure stays Rameshbhai-only.
 SETHJI_BATCHES = (
     BatchIn(
         4, SETHJI, "Agarbatti", 1000, D("0.50"), date(2026, 10, 20),

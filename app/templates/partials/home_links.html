@@ -1,0 +1,12 @@
+{% from "partials/ui.html" import icon %}
+{# Below the Home hero: the paper khata import and the vasooli queue (with its count). #}
+<a href="/khata" class="mt-3 flex min-h-14 items-center gap-3 rounded-card border border-border bg-surface px-5 text-body font-medium">
+  <span class="text-brand">{{ icon("file-text") }}</span>{{ t.khata_title }}
+  <span class="ml-auto text-text-muted">{{ icon("chevron-right", "size-5") }}</span>
+</a>
+{% if to_chase %}
+<a href="/vasooli" class="mt-3 flex min-h-14 items-center gap-3 rounded-card border border-border bg-surface px-5 text-body font-medium">
+  <span class="text-brand">{{ icon("wallet") }}</span>{{ t.vasooli_open.format(n=to_chase) }}
+  <span class="ml-auto text-text-muted">{{ icon("chevron-right", "size-5") }}</span>
+</a>
+{% endif %}

@@ -36,11 +36,15 @@ class ParsedEvent(BaseModel):
     event_type: EventType
     contractor_name: str | None = None
     item: str | None = None
-    pieces: int | None = Field(None, description="pieces received, returned or rejected")
+    pieces: int | None = Field(
+        None, description="pieces received, returned, rejected, given out, or ordered"
+    )
     rejected_pieces: int | None = Field(
         None, description="only for work_returned: pieces rejected in the same sentence"
     )
-    rate_per_piece: float | None = None
+    rate_per_piece: float | None = Field(
+        None, description="rupees per piece (for an order: the price charged to the buyer)"
+    )
     amount: float | None = Field(None, description="payment amount actually handed over")
     deduction_amount: float | None = None
     deduction_reason: str | None = None

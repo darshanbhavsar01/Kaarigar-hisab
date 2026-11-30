@@ -1,4 +1,4 @@
-# Litestream: continuous SQLite backup to Cloud Storage (see docs/DEPLOYMENT.md).
+# Litestream: continuous SQLite backup to Cloud Storage (bucket from LITESTREAM_BUCKET).
 dbs:
   - path: /srv/data/kaarigar.db
     replicas:

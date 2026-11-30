@@ -23,7 +23,7 @@
   font-display: swap;
 }
 
-/* Design tokens from docs/DESIGN.md section 2. Tailwind v4 maps these to utilities,
+/* Design tokens (colours, type scale, radii). Tailwind v4 maps these to utilities,
    e.g. --color-brand -> bg-brand / text-brand. */
 @theme {
   --color-bg: #f7f7f5;

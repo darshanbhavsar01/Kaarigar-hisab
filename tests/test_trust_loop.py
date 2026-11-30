@@ -107,7 +107,7 @@ def test_counterparty_sees_snapshot_and_agrees_once(
     page = demo_client.get(f"/p/{pid}")
     assert page.status_code == 200 and page.headers["x-robots-tag"] == "noindex, nofollow"
     assert "Sunita ben ka hisaab" in page.text and "₹640" in page.text
-    assert T["p_agree"] in page.text and "upi://" not in page.text  # no UPI ID yet
+    assert T["p_agree"] in page.text and "upi://pay?pa=sunitaben@okbank" in page.text
     assert link_row(session, pid).first_viewed_at is not None
 
     r = demo_client.post(f"/p/{pid}/respond", data={"answer": "agreed"}, follow_redirects=False)

@@ -173,3 +173,27 @@ def test_gemini_stops_waiting_after_its_timeout(monkeypatch: pytest.MonkeyPatch)
     with pytest.raises(ProviderError, match="no answer"):
         slow.generate("s", "u", Out)
     assert time.monotonic() - started < 0.5
+
+
+def test_gemini_gets_the_schema_as_instructions_not_constrained_decoding(monkeypatch) -> None:
+    """Schema-constrained decoding made Gemini 2.5 Flash return every optional number as
+    null on multi-action sentences; the schema now goes in the instructions instead."""
+    from types import SimpleNamespace
+
+    from app.ai import providers
+    from app.schemas import ParsedActions
+
+    seen = {}
+
+    def fake_call(client, model, contents, config, timeout_s):
+        seen["config"] = config
+        return SimpleNamespace(text='{"actions": []}')
+
+    monkeypatch.setattr(providers, "call_gemini", fake_call)
+    monkeypatch.setattr(providers.GeminiProvider, "client", lambda self: None)
+    p = providers.GeminiProvider("k", "gemini-2.5-flash", 5, "primary")
+    assert p.generate("SYSTEM", "text", ParsedActions) == '{"actions": []}'
+    config = seen["config"]
+    assert config.response_schema is None and config.response_mime_type == "application/json"
+    assert config.system_instruction.startswith("SYSTEM\n")
+    assert '"rate_per_piece"' in config.system_instruction
