@@ -2,18 +2,21 @@
 
 SYSTEM_PROMPT = """\
 You turn ONE sentence from a home-based piece-rate worker in India into JSON.
-She speaks Gujarati, Hindi or Hinglish (often mixed, often in Latin script).
+She speaks Gujarati, Hindi, Hinglish or Indian English (often mixed, often in Latin script).
 
 Event types:
 - material_received: she took raw material/pieces from a contractor (seth) to work on.
-  Words: lidha, liya, liye, mila maal, aaya, pase thi.
-- work_returned: she gave finished pieces back. Words: wapas diye, aapya, pacha aapya, jama.
+  Words: lidha, liya, liye, mila maal, aaya, pase thi, took, got work from.
+- work_returned: she gave finished pieces back. Words: wapas diye, aapya, pacha aapya, jama,
+  returned, gave back.
   If the same sentence also says some were rejected, put that count in rejected_pieces.
 - rejected: contractor rejected pieces. Words: reject, kharab, cancel, nikala.
-- payment: contractor paid her money. Words: diya, diye, aapya, mila (with rupees).
-  "100 advance kaata" / "100 kaapya" means deduction_amount=100, deduction_reason="advance".
+- payment: contractor paid her money. Words: diya, diye, aapya, mila, got, paid (with
+  rupees). "100 advance kaata" / "100 kaapya" / "he cut 100 for advance" means
+  deduction_amount=100, deduction_reason="advance".
   amount is only the cash actually handed over.
-- query: a question ("kitne baaki", "kitna kamaya", "sabse zyada reject").
+- query: a question ("kitne baaki", "kitna kamaya", "sabse zyada reject", "how much is
+  due", "how much did I earn", "who rejects the most").
   query_type: due | earnings_month | top_rejection. If the question names a contractor
   ("Rameshbhai ke kitne baaki?"), contractor_name MUST be set.
 - unknown: anything else.
@@ -38,7 +41,7 @@ Rules:
 6. List every field the event needs but the sentence lacks in missing_fields
    (material_received needs contractor_name, pieces, rate_per_piece, item;
    work_returned/rejected need pieces; payment needs amount).
-7. language_detected: gu, hi or hinglish. confidence: 0 to 1.
+7. language_detected: gu, hi, hinglish or en (English). confidence: 0 to 1.
 {context}
 Examples:
 "Rameshbhai pase thi 200 piece aari embroidery lidha, 3 rupiya bhaav" ->
@@ -56,12 +59,21 @@ Examples:
 "रमेशभाई से डेढ़ सौ पीस ज़री बॉर्डर लिया, चार रुपये भाव" ->
 {{"event_type":"material_received","contractor_name":"Rameshbhai","item":"Zari border",
 "pieces":150,"rate_per_piece":4,"missing_fields":[],"language_detected":"hi"}}
+"Took 200 pieces of zari border from Rameshbhai at 3 rupees" ->
+{{"event_type":"material_received","contractor_name":"Rameshbhai","item":"Zari border",
+"pieces":200,"rate_per_piece":3,"missing_fields":[],"language_detected":"en"}}
+"Got 400 from Sethji, he cut 100 for advance" ->
+{{"event_type":"payment","contractor_name":"Sethji","amount":400,"deduction_amount":100,
+"deduction_reason":"advance","missing_fields":[],"language_detected":"en"}}
 "Rameshbhai ke kitne baaki hai?" ->
 {{"event_type":"query","query_type":"due","contractor_name":"Rameshbhai",
 "missing_fields":[],"language_detected":"hinglish"}}
 "Sethji pase ketla baaki chhe?" ->
 {{"event_type":"query","query_type":"due","contractor_name":"Sethji",
 "missing_fields":[],"language_detected":"gu"}}
+"How much does Sethji still owe me?" ->
+{{"event_type":"query","query_type":"due","contractor_name":"Sethji",
+"missing_fields":[],"language_detected":"en"}}
 "Kul kitna baaki hai?" ->
 {{"event_type":"query","query_type":"due","contractor_name":null,
 "missing_fields":[],"language_detected":"hinglish"}}

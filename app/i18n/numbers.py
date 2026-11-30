@@ -1,5 +1,6 @@
 """Display formatting for money and percentages (Latin digits, Indian grouping)."""
 
+from collections.abc import Callable
 from decimal import ROUND_HALF_UP, Decimal
 
 PAISA = Decimal("0.01")
@@ -35,13 +36,66 @@ def format_percent(ratio: Decimal) -> str:
     return f"{pct.normalize():f}%" if pct == pct.to_integral() else f"{pct}%"
 
 
-def speak_inr(amount: Decimal, rupees: str, rupees_paise: str) -> str:
+_ONES = [
+    "zero",
+    "one",
+    "two",
+    "three",
+    "four",
+    "five",
+    "six",
+    "seven",
+    "eight",
+    "nine",
+    "ten",
+    "eleven",
+    "twelve",
+    "thirteen",
+    "fourteen",
+    "fifteen",
+    "sixteen",
+    "seventeen",
+    "eighteen",
+    "nineteen",
+]
+_TENS = ["_", "_", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"]
+# Indian place values, largest first: crore = 1,00,00,000, lakh = 1,00,000.
+_PLACES = ((10_000_000, "crore"), (100_000, "lakh"), (1000, "thousand"), (100, "hundred"))
+
+
+def _below_100(n: int) -> str:
+    if n < 20:
+        return _ONES[n]
+    tens, ones = divmod(n, 10)
+    return _TENS[tens] + (f"-{_ONES[ones]}" if ones else "")
+
+
+def words_en_in(n: int) -> str:
+    """640 -> 'six hundred forty'; 123456 -> 'one lakh twenty-three thousand four hundred
+    fifty-six'. Indian English counts in lakh and crore, never 'hundred thousand'."""
+    if n < 100:
+        return _below_100(n)
+    parts = []
+    for size, name in _PLACES:
+        count, n = divmod(n, size)
+        if count:
+            parts.append(f"{words_en_in(count)} {name}")
+    if n:
+        parts.append(_below_100(n))
+    return " ".join(parts)
+
+
+def speak_inr(
+    amount: Decimal, rupees: str, rupees_paise: str, words: Callable[[int], str] | None = None
+) -> str:
     """Money written the way TTS should say it: '640 रुपये', '2 रुपये 50 पैसे'.
 
-    The two templates come from the speech language's string table.
+    The two templates come from the speech language's string table. `words` spells the
+    numbers out (English) so the voice does not read 640 as "six four zero".
     """
     value = abs(amount.quantize(PAISA, rounding=ROUND_HALF_UP))
     whole, paise = divmod(value, 1)
+    say: Callable[[int], object] = words or (lambda n: n)
     if paise:
-        return rupees_paise.format(r=int(whole), p=int(paise * 100))
-    return rupees.format(r=int(whole))
+        return rupees_paise.format(r=say(int(whole)), p=say(int(paise * 100)))
+    return rupees.format(r=say(int(whole)))

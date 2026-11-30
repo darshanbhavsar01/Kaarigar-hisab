@@ -13,6 +13,7 @@ LANGUAGES: tuple[tuple[str, str], ...] = (
     ("gu", "ગુજરાતી"),
     ("hi", "हिंदी"),
     ("hinglish", "Hinglish"),
+    ("en", "English"),
 )
 
 # Value for <html lang>; Hinglish is Hindi in Latin script.

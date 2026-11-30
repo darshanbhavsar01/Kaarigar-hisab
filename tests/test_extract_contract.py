@@ -48,6 +48,14 @@ def test_every_fixture_validates() -> None:
         ("query_due", {"event_type": "query", "query_type": "due"}),
         ("query_month", {"event_type": "query", "query_type": "earnings_month"}),
         ("query_reject", {"event_type": "query", "query_type": "top_rejection"}),
+        ("received_en", {"event_type": "material_received", "contractor_name": "Rameshbhai",
+                         "pieces": 200, "rate_per_piece": 3.0, "language_detected": "en"}),
+        ("payment_en", {"event_type": "payment", "amount": 400.0, "deduction_amount": 100.0,
+                        "deduction_reason": "advance"}),
+        ("returned_en", {"event_type": "work_returned", "pieces": 150, "rejected_pieces": 10,
+                         "material_returned": False}),
+        ("query_due_en", {"event_type": "query", "query_type": "due",
+                          "contractor_name": "Rameshbhai"}),
     ],
 )  # fmt: skip
 def test_fixture_meaning(name: str, expected: dict) -> None:

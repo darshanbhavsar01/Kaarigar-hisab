@@ -5,14 +5,15 @@ from decimal import Decimal
 from typing import TYPE_CHECKING
 
 from app.i18n import Strings
-from app.i18n.numbers import format_percent, speak_inr
+from app.i18n.numbers import format_percent, speak_inr, words_en_in
 
 if TYPE_CHECKING:  # compose imports ledger_view, which imports this module
     from app.services.compose import PendingEvent
 
 
 def money(amount: Decimal, ts: Strings) -> str:
-    return speak_inr(amount, ts["speak_rupees"], ts["speak_rupees_paise"])
+    words = words_en_in if ts.get("_lang") == "en" else None
+    return speak_inr(amount, ts["speak_rupees"], ts["speak_rupees_paise"], words)
 
 
 def total_due(amount: Decimal, ts: Strings) -> str:

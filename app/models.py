@@ -33,7 +33,7 @@ class Worker(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     name: str
     phone: str | None = None
-    language: str = "hinglish"  # gu | hi | hinglish
+    language: str = "hinglish"  # gu | hi | hinglish | en
     pin_hash: str | None = None
     upi_id: str | None = None
     is_demo: bool = False

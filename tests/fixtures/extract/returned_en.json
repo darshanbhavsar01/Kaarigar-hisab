@@ -1,0 +1,19 @@
+{
+  "text": "Gave back 150 pieces to Rameshbhai, 10 rejected, material not returned",
+  "output": {
+    "event_type": "work_returned",
+    "contractor_name": "Rameshbhai",
+    "item": null,
+    "pieces": 150,
+    "rejected_pieces": 10,
+    "rate_per_piece": null,
+    "amount": null,
+    "deduction_amount": null,
+    "deduction_reason": null,
+    "material_returned": false,
+    "query_type": null,
+    "missing_fields": [],
+    "language_detected": "en",
+    "confidence": 1.0
+  }
+}

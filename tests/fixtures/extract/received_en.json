@@ -1,0 +1,19 @@
+{
+  "text": "Took 200 pieces from Rameshbhai at 3 rupees, aari embroidery",
+  "output": {
+    "event_type": "material_received",
+    "contractor_name": "Rameshbhai",
+    "item": "Aari embroidery",
+    "pieces": 200,
+    "rejected_pieces": null,
+    "rate_per_piece": 3.0,
+    "amount": null,
+    "deduction_amount": null,
+    "deduction_reason": null,
+    "material_returned": null,
+    "query_type": null,
+    "missing_fields": [],
+    "language_detected": "en",
+    "confidence": 1.0
+  }
+}
