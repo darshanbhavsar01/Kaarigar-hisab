@@ -323,4 +323,19 @@ STRINGS: dict[str, str] = {
         "{contractor}: {acknowledged} of {total} earned was acknowledged by the "
         "contractor via a shared link on {date}."
     ),
+    # Phase 9: Wispr Flow help and the in-app mic fallback
+    "you_said": "You said:",
+    "mic_fallback": "No Wispr Flow? Speak here",
+    "mic_stop": "Stop and send",
+    "err_audio_bad": "Could not use that recording. Please try again (up to 30 seconds).",
+    "wispr_help_title": "Speak with Wispr Flow",
+    "wispr_step_install": "Install Wispr Flow on your computer or phone:",
+    "wispr_step_dictionary": (
+        "Import your words so names like Rameshbhai are spelled right (Wispr "
+        "Flow: Dictionary, Import):"
+    ),
+    "wispr_step_speak": (
+        "Tap the box above, hold the Wispr Flow key (fn on Mac, Ctrl + Win on "
+        "Windows) and speak one sentence. Let go, then tap Send."
+    ),
 }

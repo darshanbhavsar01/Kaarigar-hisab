@@ -1,0 +1,35 @@
+{% from "partials/ui.html" import icon %}
+{# "How to dictate with Wispr Flow", opened from the composer's hint chip (Alpine `wispr`). #}
+<div x-show="wispr" x-cloak @keydown.escape.window="wispr = false"
+     class="fixed inset-0 z-30 flex items-end justify-center bg-text/40"
+     role="dialog" aria-modal="true" aria-labelledby="wispr-title">
+  <div @click.outside="wispr = false"
+       class="max-h-[90vh] w-full max-w-[480px] overflow-y-auto rounded-t-[20px] bg-surface p-5 pb-6 shadow-[0_-8px_32px_rgba(28,27,26,0.16)]">
+    <div class="flex items-center gap-2 text-brand">
+      {{ icon("mic") }}
+      <h2 id="wispr-title" class="text-h2 font-semibold">{{ t.wispr_help_title }}</h2>
+    </div>
+    <ol class="mt-4 space-y-4 text-body">
+      <li class="flex gap-3">
+        <span class="num text-h2 font-semibold text-brand">1</span>
+        <span>{{ t.wispr_step_install }}
+          <a href="https://wisprflow.ai" target="_blank" rel="noopener" class="font-medium text-brand underline underline-offset-4">wisprflow.ai</a></span>
+      </li>
+      <li class="flex gap-3">
+        <span class="num text-h2 font-semibold text-brand">2</span>
+        <span>{{ t.wispr_step_dictionary }}
+          <span class="mt-2 flex flex-wrap gap-2">
+            <a href="/settings/dictionary.csv" class="inline-flex min-h-12 items-center gap-1 rounded-btn border border-border px-3 text-label font-medium">{{ icon("download", "size-5") }}{{ t.dict_words }}</a>
+            <a href="/settings/dictionary-corrections.csv" class="inline-flex min-h-12 items-center gap-1 rounded-btn border border-border px-3 text-label font-medium">{{ icon("download", "size-5") }}{{ t.dict_corrections }}</a>
+          </span>
+        </span>
+      </li>
+      <li class="flex gap-3">
+        <span class="num text-h2 font-semibold text-brand">3</span>
+        <span>{{ t.wispr_step_speak }}</span>
+      </li>
+    </ol>
+    <button type="button" @click="wispr = false"
+            class="mt-5 min-h-12 w-full rounded-btn border border-border text-label font-semibold">{{ t.close }}</button>
+  </div>
+</div>

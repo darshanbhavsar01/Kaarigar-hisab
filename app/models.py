@@ -104,6 +104,11 @@ class VoiceLog(SQLModel, table=True):
     parsed_json: str | None = None
     event_type: str | None = None
     confirmed: bool = False
+    # "wispr": the sentence arrived in the text box (we cannot tell Wispr Flow dictation
+    # from typing, so this means "dictated or typed"); "browser_audio": the in-app mic.
+    # Empty on rows from before Phase 9.
+    source: str | None = None
+    stt_ms: int | None = None  # transcription time, browser audio only
     created_at: dt.datetime = Field(default_factory=utcnow)
 
 

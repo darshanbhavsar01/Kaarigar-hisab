@@ -1,8 +1,8 @@
 """Text -> spoken audio (WAV), cached by text hash.
 
-Providers: Gemini TTS models on the AI Studio keys (works without GCP billing), then
-Google Cloud Text-to-Speech when CLOUD_TTS_ENABLED=true. Same failover idea as llm.py:
-a quota error puts that provider on cooldown; any failure moves to the next one.
+Providers: Google Cloud Text-to-Speech when CLOUD_TTS_ENABLED=true, then Gemini TTS on
+Vertex AI when GCP_PROJECT is set, then Gemini TTS on the AI Studio keys. Same failover
+idea as llm.py: a quota error puts that provider on cooldown; any failure moves on.
 """
 
 import hashlib
@@ -16,16 +16,16 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Protocol
 
-from google import genai
 from google.genai import errors as genai_errors
 from google.genai import types
 
-from app.ai.providers import ProviderError, QuotaError, _classify
+from app.ai.providers import ProviderError, QuotaError, _classify, gemini_client
 from app.config import Settings, get_settings
 
 log = logging.getLogger(__name__)
 CLOUD_VOICES = {"gu": "gu-IN", "hi": "hi-IN", "en": "en-IN"}
 MAX_TEXT = 400
+TTS_TIMEOUT_S = 30.0
 
 
 class SpeechFailed(Exception):
@@ -63,9 +63,13 @@ class GeminiTTS:
     model: str
     voice: str
     key_label: str
+    project: str = ""  # set -> Vertex AI
+    location: str = "global"
 
     @property
     def label(self) -> str:
+        if self.project:
+            return f"vertex-tts:{self.model}"
         return f"gemini-tts:{self.key_label}:{self.model}"
 
     def synthesize(self, text: str, lang: str) -> bytes:
@@ -76,7 +80,7 @@ class GeminiTTS:
             response_modalities=["AUDIO"], speech_config=types.SpeechConfig(voice_config=voice)
         )
         # Keep a reference: a client that is garbage-collected closes before the call.
-        client = genai.Client(api_key=self.api_key)
+        client = gemini_client(self.api_key, self.project, self.location, TTS_TIMEOUT_S)
         try:
             response = client.models.generate_content(
                 model=self.model, contents=text, config=config
@@ -156,6 +160,18 @@ def speech_hash(text: str, lang: str) -> str:
 
 def build_tts_providers(settings: Settings) -> list[TTSProvider]:
     providers: list[TTSProvider] = [CloudTTS()] if settings.cloud_tts_enabled else []
+    if settings.gcp_project:
+        providers += [
+            GeminiTTS(
+                "",
+                model,
+                settings.tts_voice,
+                "vertex",
+                settings.gcp_project,
+                settings.vertex_location,
+            )
+            for model in settings.tts_model_list
+        ]
     for key_label, key in (
         ("secondary", settings.gemini_api_key_secondary),
         ("primary", settings.gemini_api_key_primary),

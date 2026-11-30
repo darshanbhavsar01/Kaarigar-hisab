@@ -310,4 +310,20 @@ STRINGS: dict[str, str] = {
     "pramaan_ack": (
         "{contractor}: {total} mein se {acknowledged} contractor ne {date} ko link se maana."
     ),
+    # Phase 9: Wispr Flow help and the in-app mic fallback
+    "you_said": "Aapne kaha:",
+    "mic_fallback": "Wispr Flow nahi hai? Yahan boliye",
+    "mic_stop": "Rok kar bhejo",
+    "err_audio_bad": "Yeh recording kaam nahi aayi. Dobara boliye (30 second tak).",
+    "wispr_help_title": "Wispr Flow se boliye",
+    "wispr_step_install": "Computer ya phone par Wispr Flow lagaiye:",
+    "wispr_step_dictionary": (
+        "Apne shabd import kariye taaki Rameshbhai jaise naam sahi likhe "
+        "jaayein (Wispr Flow: Dictionary, Import):"
+    ),
+    "wispr_step_speak": (
+        "Upar ke box par tap kariye, Wispr Flow ki key dabaye rakhiye (Mac par "
+        "fn, Windows par Ctrl + Win) aur ek baat boliye. Chhodiye, phir Bhejo "
+        "dabaiye."
+    ),
 }

@@ -302,4 +302,18 @@ STRINGS: dict[str, str] = {
     "upi_hint": "UPI ID देने से सेठ लिंक से सीधे पैसे भेज सकते हैं।",
     "pramaan_ack_title": "कॉन्ट्रैक्टर की मंज़ूरी",
     "pramaan_ack": ("{contractor}: {total} में से {acknowledged} कॉन्ट्रैक्टर ने {date} को लिंक से माना।"),
+    # Phase 9: Wispr Flow help and the in-app mic fallback
+    "you_said": "आपने कहा:",
+    "mic_fallback": "Wispr Flow नहीं है? यहाँ बोलिए",
+    "mic_stop": "रोककर भेजो",
+    "err_audio_bad": "यह रिकॉर्डिंग काम नहीं आई। दोबारा बोलिए (30 सेकंड तक)।",
+    "wispr_help_title": "Wispr Flow से बोलिए",
+    "wispr_step_install": "कंप्यूटर या फ़ोन पर Wispr Flow लगाइए:",
+    "wispr_step_dictionary": (
+        "अपने शब्द इंपोर्ट कीजिए ताकि रमेशभाई जैसे नाम सही लिखे जाएँ (Wispr Flow: Dictionary, Import):"
+    ),
+    "wispr_step_speak": (
+        "ऊपर के बॉक्स पर टैप कीजिए, Wispr Flow की की दबाए रखिए (Mac पर fn, "
+        "Windows पर Ctrl + Win) और एक बात बोलिए। छोड़िए, फिर भेजो दबाइए।"
+    ),
 }

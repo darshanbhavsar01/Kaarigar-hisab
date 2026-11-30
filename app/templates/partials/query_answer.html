@@ -1,4 +1,4 @@
-{% from "partials/ui.html" import icon, suno %}
+{% from "partials/ui.html" import icon, suno, you_said %}
 {# Answer to a spoken question: one big number, the reason in a line or two, and the
    spoken answer playing once. #}
 <div x-data="{ open: true }" x-show="open" role="status"
@@ -7,6 +7,7 @@
     <p class="text-label font-medium text-text-muted">{{ a.title }}</p>
     <button type="button" @click="open = false" class="-mr-2 -mt-2 min-h-12 min-w-12 text-caption text-text-muted">{{ t.close }}</button>
   </div>
+  {{ you_said(heard, t) }}
   <div class="flex items-end justify-between gap-3">
     <p class="num text-display">{{ a.value }}</p>
     {{ suno(a.speech, t, autoplay=true) }}

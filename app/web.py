@@ -49,10 +49,15 @@ def voice_ready() -> bool:
     return get_settings().voice_ready
 
 
+def in_app_mic() -> bool:
+    return get_settings().in_app_mic
+
+
 templates.env.globals["tts_key"] = tts_key
 # Read per render, so a fresh no-key run shows "key not set" instead of broken buttons.
 templates.env.globals["ai_ready"] = ai_ready
 templates.env.globals["voice_ready"] = voice_ready
+templates.env.globals["in_app_mic"] = in_app_mic
 templates.env.globals["speech_lang"] = speech_lang
 
 COOKIE = "kh_worker"

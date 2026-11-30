@@ -43,6 +43,11 @@
 {% endif %}
 {%- endmacro %}
 
+{% macro you_said(heard, t) -%}
+{# Only for in-app mic audio: what the server heard, so she can catch a mishearing. #}
+{% if heard %}<p class="mt-3 rounded-card bg-bg px-4 py-2 text-label"><span class="text-text-muted">{{ t.you_said }}</span> {{ heard }}</p>{% endif %}
+{%- endmacro %}
+
 {% macro alert_banner(alert, t, link=false) -%}
 {% set soft = "bg-danger-soft" if alert.severity == "danger" else "bg-warning-soft" %}
 {% set ink = "text-danger" if alert.severity == "danger" else "text-warning" %}

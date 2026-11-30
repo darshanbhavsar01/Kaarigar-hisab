@@ -43,12 +43,20 @@ class Settings(BaseSettings):
     database_url: str = "sqlite:///./data/kaarigar.db"
     seed_demo_data: bool = True
 
+    # Vertex AI Gemini (no key: Cloud Run's service account, billed to the GCP project).
+    # Tried first when set; the AI Studio keys and Groq stay as the fallback chain.
+    gcp_project: str = ""
+    vertex_location: str = "global"
+
     # LLM failover: primary key x models, then secondary key x models, then Groq.
     gemini_api_key_primary: str = ""
     gemini_api_key_secondary: str = ""
     gemini_models: str = "gemini-2.5-flash,gemini-3-flash-preview,gemini-3.1-flash-lite"
     groq_api_key: str = ""
     groq_model: str = "openai/gpt-oss-120b"
+    groq_stt_model: str = "whisper-large-v3"
+    # The small "no Wispr Flow? speak here" recorder; off for the demo and the video.
+    in_app_mic: bool = True
     # Healthy Flash answers take 1.5-3 s; a model that is slower is usually stuck.
     llm_timeout_s: float = 6.0
     # Caps total wait across failovers so she never stares at a spinner too long.
@@ -71,14 +79,17 @@ class Settings(BaseSettings):
     def ai_ready(self) -> bool:
         """True when at least one LLM key is set; without it voice entry cannot work."""
         return bool(
-            self.gemini_api_key_primary or self.gemini_api_key_secondary or self.groq_api_key
+            self.gcp_project
+            or self.gemini_api_key_primary
+            or self.gemini_api_key_secondary
+            or self.groq_api_key
         )
 
     @property
     def voice_ready(self) -> bool:
         """True when some TTS provider can speak (Cloud TTS or a Gemini key)."""
         return self.cloud_tts_enabled or bool(
-            self.gemini_api_key_primary or self.gemini_api_key_secondary
+            self.gcp_project or self.gemini_api_key_primary or self.gemini_api_key_secondary
         )
 
     @property

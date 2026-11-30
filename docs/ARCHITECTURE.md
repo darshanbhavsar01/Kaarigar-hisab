@@ -30,6 +30,7 @@ app/
     prompts.py            # system prompt + few-shot examples (gu/hi/hinglish)
     tts.py                # Gemini TTS / Cloud TTS failover, WAV, memory + disk cache
     vision.py             # parchi photo -> ParchiData (Gemini vision via the same chain)
+    stt.py                # browser audio -> 16 kHz FLAC (PyAV) -> Gemini, then Groq Whisper
   services/
     ledger_view.py        # DB rows -> ledger inputs -> view models (no maths in routes)
     compose.py            # ParsedEvent -> Ask | Ready(PendingEvent) | Notice
@@ -82,7 +83,7 @@ README.md
 | Rejection | id, batch_id, pieces, reason?, material_returned (bool), date |
 | Payment | id, contractor_id, amount, deduction_amount, deduction_reason?, deduction_agreed, date |
 | WorkDay | id, worker_id, date (for fair-wage denominator; auto-marked on any event) |
-| VoiceLog | id, worker_id, raw_text, parsed_json, event_type, confirmed (bool), created_at |
+| VoiceLog | id, worker_id, raw_text, parsed_json, event_type, confirmed (bool), source? (wispr = dictated or typed / browser_audio), stt_ms?, created_at |
 | IncomeProof | id, worker_id, code, start, end, total, working_days, created_at |
 | ShareLink | id, public_id (random, unique), worker_id, contractor_id, kind, lang, snapshot_json, snapshot_hash, created_at, expires_at (30 days), revoked_at?, first_viewed_at?, response? (agreed/disputed), reasons_json?, note?, responded_at?, response_seen_at? |
 | PaymentClaim | id, share_link_id, amount, utr?, created_at, status (open/confirmed/dismissed), voice_log_id? |
@@ -117,6 +118,7 @@ tie, ask which one.
 
 ## LLM failover (`app/ai/llm.py`)
 Every extraction goes through one chain, tried in order:
+0. Vertex AI Gemini x each model, when `GCP_PROJECT` is set (service-account auth, no key).
 1. Primary Gemini key x each model in `GEMINI_MODELS`
    (default `gemini-2.5-flash`, `gemini-3-flash-preview`, `gemini-3.1-flash-lite`).
 2. Secondary Gemini key x the same models.
@@ -129,6 +131,11 @@ enforced on our side with a worker thread because Gemini rejects server deadline
 10 s) and the whole chain stops after `LLM_TOTAL_BUDGET_S` (20 s). Output is
 always validated by the same Pydantic schema, whichever provider answered.
 
+The same order serves vision (parchi photos), TTS (Cloud TTS, Vertex Gemini TTS, AI
+Studio Gemini TTS) and in-app-mic transcription (`app/ai/stt.py`: Vertex, AI Studio keys,
+then Groq Whisper `GROQ_STT_MODEL`). Wispr Flow dictation needs none of this: its text
+arrives in the composer box like typing.
+
 ## Request flow (HTMX)
 1. `POST /compose` (text, optional `draft`) -> `ai.extract` -> `VoiceLog` row ->
    `services.compose.resolve` (Python: fuzzy contractor, FIFO batch, suggested rate) ->
@@ -136,6 +143,9 @@ always validated by the same Pydantic schema, whichever provider answered.
    `partials/confirm_sheet.html` (swapped out-of-band into `#sheet-root`, carries a
    signed `PendingEvent`), or `partials/compose_notice.html`.
    A typed answer to a question is re-extracted together with the original sentence.
+1a. `POST /compose/audio` (in-app mic, off with `IN_APP_MIC=false`): audio <= 2 MB ->
+   `ai.stt` transcript -> the same pipeline as step 1; sheets show "Aapne kaha: ...".
+   Audio stays in memory only.
 2. `POST /compose/answer` (draft, field, value) -> a tapped chip fills exactly that field.
 3. `POST /compose/confirm` (token, deduction_agreed) -> `services.events.apply`
    (re-checks every guard; a double tap cannot save twice) -> `HX-Redirect` to the same

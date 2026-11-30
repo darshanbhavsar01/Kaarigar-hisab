@@ -1,4 +1,4 @@
-{% from "partials/ui.html" import icon %}
+{% from "partials/ui.html" import icon, you_said %}
 {# Ask-back: ONE question. Tapping a chip answers it directly; typing in the composer
    sends the answer together with the original sentence (the hidden draft input belongs
    to the composer form via form="composer"). #}
@@ -11,6 +11,7 @@
       {{ t.close }}
     </button>
   </div>
+  {{ you_said(heard, t) }}
   {% if ask.chips %}
   <div class="mt-3 flex flex-wrap gap-3">
     {% for chip in ask.chips %}

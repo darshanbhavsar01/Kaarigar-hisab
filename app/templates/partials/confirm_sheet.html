@@ -1,4 +1,4 @@
-{% from "partials/ui.html" import icon, alert_banner, suno %}
+{% from "partials/ui.html" import icon, alert_banner, suno, you_said %}
 {# Confirm sheet: nothing is saved until "Haan, sahi hai". "Badlo" closes the sheet and
    puts her sentence back in the composer so she can correct it. #}
 {% set tones = {"success": "text-success", "warning": "text-warning", "danger": "text-danger"} %}
@@ -18,6 +18,7 @@
       {{ suno(c.speech, t, autoplay=true) }}
     </div>
 
+    {{ you_said(heard, t) }}
     <p class="mt-4 flex flex-wrap items-center gap-2 text-h1 font-semibold">
       {{ c.contractor }}
       {% if c.contractor_new %}<span class="rounded-full bg-brand-soft px-3 py-0.5 text-caption font-medium text-brand">{{ t.new_contractor }}</span>{% endif %}

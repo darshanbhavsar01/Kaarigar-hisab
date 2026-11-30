@@ -34,25 +34,55 @@ class QuotaError(ProviderError):
         self.retry_after_s = retry_after_s
 
 
+def gemini_client(api_key: str, project: str, location: str, timeout_s: float) -> genai.Client:
+    """Vertex AI when a GCP project is given (service-account auth, no key), else AI Studio."""
+    # The Gemini API rejects deadlines under 10 s.
+    http = types.HttpOptions(timeout=int(max(timeout_s, 10.0) * 1000))
+    if project:
+        return genai.Client(vertexai=True, project=project, location=location, http_options=http)
+    return genai.Client(api_key=api_key, http_options=http)
+
+
+def call_gemini(
+    client: genai.Client, model: str, contents: list, config: types.GenerateContentConfig,
+    timeout_s: float,
+) -> types.GenerateContentResponse:  # fmt: skip
+    """One Gemini call with our own deadline, failures mapped to ProviderError."""
+    call = _POOL.submit(client.models.generate_content, model=model, contents=contents,
+                        config=config)  # fmt: skip
+    try:
+        # Gemini won't accept a deadline under 10 s, so we stop waiting ourselves; a
+        # stalled model then fails over after timeout_s (the thread finishes on its own).
+        return call.result(timeout=timeout_s)
+    except FutureTimeout as exc:
+        raise ProviderError(f"no answer in {timeout_s:.0f} s") from exc
+    except genai_errors.APIError as exc:
+        raise _classify(exc.code, str(exc)) from exc
+    except Exception as exc:  # timeouts and connection errors
+        raise ProviderError(str(exc)) from exc
+
+
 @dataclass
 class GeminiProvider:
     api_key: str
     model: str
     timeout_s: float
     key_label: str
+    project: str = ""  # set -> Vertex AI
+    location: str = "global"
 
     @property
     def label(self) -> str:
+        if self.project:
+            return f"vertex:{self.model}"
         return f"gemini:{self.key_label}:{self.model}"
+
+    def client(self) -> genai.Client:
+        return gemini_client(self.api_key, self.project, self.location, self.timeout_s)
 
     def generate(
         self, system: str, user: str, schema: type[BaseModel], image: Image | None = None
     ) -> str:
-        client = genai.Client(
-            api_key=self.api_key,
-            # The Gemini API rejects deadlines under 10 s.
-            http_options=types.HttpOptions(timeout=int(max(self.timeout_s, 10.0) * 1000)),
-        )
         config = types.GenerateContentConfig(
             system_instruction=system,
             temperature=0,
@@ -63,19 +93,7 @@ class GeminiProvider:
         contents: list = [user]
         if image is not None:
             contents.insert(0, types.Part.from_bytes(data=image[0], mime_type=image[1]))
-        call = _POOL.submit(
-            client.models.generate_content, model=self.model, contents=contents, config=config
-        )
-        try:
-            # Gemini won't accept a deadline under 10 s, so we stop waiting ourselves; a
-            # stalled model then fails over after timeout_s (the thread finishes on its own).
-            response = call.result(timeout=self.timeout_s)
-        except FutureTimeout as exc:
-            raise ProviderError(f"no answer in {self.timeout_s:.0f} s") from exc
-        except genai_errors.APIError as exc:
-            raise _classify(exc.code, str(exc)) from exc
-        except Exception as exc:  # timeouts and connection errors
-            raise ProviderError(str(exc)) from exc
+        response = call_gemini(self.client(), self.model, contents, config, self.timeout_s)
         if not response.text:
             raise ProviderError("empty response")
         return response.text

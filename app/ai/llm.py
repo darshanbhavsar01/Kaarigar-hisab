@@ -1,8 +1,9 @@
 """Failover chain over LLM providers.
 
-Order: primary Gemini key across each Flash model, then the secondary key across the
-same models, then Groq. A provider that returns 429 (quota) is skipped for a cooldown
-so later requests don't waste time on it. Output is always validated by Pydantic;
+Order: Vertex AI Gemini across each Flash model (when GCP_PROJECT is set), then the
+primary Gemini key across the same models, then the secondary key, then Groq. A
+provider that returns 429 (quota) is skipped for a cooldown so later requests don't
+waste time on it. Output is always validated by Pydantic;
 invalid JSON counts as a failure and moves on to the next provider.
 """
 
@@ -81,6 +82,18 @@ class LLMChain:
 
 def build_providers(settings: Settings) -> list[Provider]:
     providers: list[Provider] = []
+    if settings.gcp_project:
+        providers += [
+            GeminiProvider(
+                "",
+                model,
+                settings.llm_timeout_s,
+                "vertex",
+                settings.gcp_project,
+                settings.vertex_location,
+            )
+            for model in settings.gemini_model_list
+        ]
     keys = [
         ("primary", settings.gemini_api_key_primary),
         ("secondary", settings.gemini_api_key_secondary),

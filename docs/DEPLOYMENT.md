@@ -8,7 +8,7 @@ Target: near-zero monthly cost at demo scale, while staying reliable during judg
 | App hosting | **Cloud Run** (one service, request-based billing) | min-instances 0 normally; set 1 only during live judging windows, then back to 0 |
 | Container images | **Artifact Registry** (asia-south1) | Cleanup policy: keep last 3 images |
 | Build | Cloud Build from source (`gcloud run deploy --source .`) | Free daily build minutes cover this |
-| LLM | **Two Gemini API keys** (Google AI Studio) on Flash models, **Groq** as last fallback | Free tiers; failover on quota (see ARCHITECTURE.md); temperature 0; short prompts |
+| LLM | **Vertex AI Gemini** first (when `GCP_PROJECT` is set), then **two Gemini API keys** (Google AI Studio) on Flash models, **Groq** as last fallback | Free tiers; failover on quota (see ARCHITECTURE.md); temperature 0; short prompts |
 | TTS | **Gemini TTS** on the AI Studio keys now; **Cloud Text-to-Speech** (gu-IN, hi-IN) once billing is on (`CLOUD_TTS_ENABLED=true`) | WAV cached by text hash in memory + `/tmp/tts_cache`; generated on first play, not at startup, to save free-tier quota |
 | Secrets | Cloud Run env vars from **Secret Manager** | One secret per key |
 | Database | SQLite inside the container | See persistence below |
@@ -56,6 +56,21 @@ gcloud run deploy kaarigar-hisaab --project project-5b6df6e5-bc60-4c13-96c \
   --set-secrets GEMINI_API_KEY_PRIMARY=gemini-key-primary:latest,GEMINI_API_KEY_SECONDARY=gemini-key-secondary:latest,GROQ_API_KEY=groq-key:latest,SECRET_KEY=app-secret-key:latest,ORGANISER_CODE=organiser-code:latest \
   --set-env-vars CLOUD_TTS_ENABLED=true,LITESTREAM_BUCKET=kaarigar-hisaab-db-481725276131
 ```
+
+## Vertex AI (Phase 9)
+Vertex AI Gemini is tried before the AI Studio keys (much higher quota, billed to the GCP
+credits, no key). One-time setup, then add the env vars to the redeploy:
+```
+gcloud services enable aiplatform.googleapis.com --project project-5b6df6e5-bc60-4c13-96c
+gcloud projects add-iam-policy-binding project-5b6df6e5-bc60-4c13-96c   --member serviceAccount:481725276131-compute@developer.gserviceaccount.com   --role roles/aiplatform.user
+# add to the redeploy command:
+#   --set-env-vars ...,GCP_PROJECT=project-5b6df6e5-bc60-4c13-96c,VERTEX_LOCATION=global,IN_APP_MIC=false
+```
+- Check after deploy: the logs show `stt by stt-vertex:...` / no `vertex:` failover
+  warnings; then remove the AI Studio secrets once and confirm voice still works.
+- `IN_APP_MIC=false` for the demo and video (Wispr Flow is the only dictation path shown);
+  `true` for pilots on phones without Wispr Flow.
+- Keep the budget alert; Vertex calls are billed per token.
 
 ## Persistence (SQLite on Cloud Run)
 The container filesystem resets on restart.
