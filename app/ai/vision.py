@@ -8,8 +8,8 @@ from collections.abc import Callable
 
 from pydantic import BaseModel, Field
 
-from app.ai.extract import ExtractionFailed
-from app.ai.llm import AllProvidersFailed, get_chain
+from app.ai.extract import AIKeyMissing, ExtractionFailed
+from app.ai.llm import AllProvidersFailed, NoProviderConfigured, get_chain
 
 MAX_IMAGE_BYTES = 8 * 1024 * 1024
 IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"}
@@ -56,6 +56,8 @@ def read_parchi(image: bytes, mime: str, contractors: list[str], items: list[str
         return get_chain().generate(
             PARCHI_PROMPT.format(context=context), "Read this parchi.", ParchiData, (image, mime)
         )
+    except NoProviderConfigured as exc:
+        raise AIKeyMissing from exc
     except AllProvidersFailed as exc:
         raise ExtractionFailed from exc
 

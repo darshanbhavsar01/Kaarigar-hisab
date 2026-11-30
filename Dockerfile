@@ -7,7 +7,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /srv
 
 # Litestream streams the SQLite file to Cloud Storage (only used when LITESTREAM_BUCKET is set).
-ADD https://github.com/benbjohnson/litestream/releases/download/v0.3.13/litestream-v0.3.13-linux-amd64.deb /tmp/litestream.deb
+# TARGETARCH is filled in by BuildKit (amd64 or arm64, e.g. Apple Silicon); the default
+# covers older builders that do not set it.
+ARG TARGETARCH=amd64
+ADD https://github.com/benbjohnson/litestream/releases/download/v0.3.13/litestream-v0.3.13-linux-${TARGETARCH}.deb /tmp/litestream.deb
 RUN dpkg -i /tmp/litestream.deb && rm /tmp/litestream.deb
 
 # Install dependencies first so code changes don't invalidate this layer.

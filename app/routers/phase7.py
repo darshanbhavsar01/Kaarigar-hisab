@@ -9,7 +9,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from itsdangerous import BadSignature, URLSafeSerializer
 from sqlmodel import select
 
-from app.ai.extract import ExtractionFailed
+from app.ai.extract import AIKeyMissing, ExtractionFailed
 from app.ai.vision import IMAGE_TYPES, MAX_IMAGE_BYTES, ParchiReader, get_parchi_reader
 from app.config import get_settings
 from app.db import DbSession
@@ -61,6 +61,8 @@ def parchi_check(
     items = list(dict.fromkeys(b.item for x in ledgers for b in x.batches))
     try:
         parsed = reader(data, photo.content_type, names, items)
+    except AIKeyMissing:
+        return _parchi_page(request, worker, session, error=t["ai_key_missing"])
     except ExtractionFailed:
         return _parchi_page(request, worker, session, error=t["err_say_again"])
     # Audit trail keeps what was read, never the photo itself.

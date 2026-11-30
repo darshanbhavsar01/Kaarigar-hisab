@@ -20,6 +20,8 @@ millions, a large share paid by the piece"; never claim all as users.
 | --- | --- | --- |
 | Worker (primary) | Logs events by voice, hears balances, shares statements | Her own record; dues she can prove |
 | Contractor (no app) | Receives a polite WhatsApp statement | Clear settlement, fewer disputes |
+| Counterparty via link (finale) | The contractor or a boutique opens her parchi link on any phone, no install: hears it, agrees or disputes, pays by UPI | One shared, acknowledged hisaab; pay in one tap |
+| Karkhana owner (finale) | Runs his workshop by voice: orders from buyers, work out to karigars, money in and out | Margin per order, delivery risk, bills, collections |
 | Organiser (phase 2) | Sees anonymised rates and rejection patterns across a cluster | Collective bargaining data |
 | Brands, micro-lenders (later) | Consume worker-consented wage/income proof | Supply-chain fair-pay proof, credit history |
 

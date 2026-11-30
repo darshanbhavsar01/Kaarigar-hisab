@@ -41,7 +41,18 @@ def read_tts_key(key: str) -> tuple[str, str] | None:
     return str(text), str(lang)
 
 
+def ai_ready() -> bool:
+    return get_settings().ai_ready
+
+
+def voice_ready() -> bool:
+    return get_settings().voice_ready
+
+
 templates.env.globals["tts_key"] = tts_key
+# Read per render, so a fresh no-key run shows "key not set" instead of broken buttons.
+templates.env.globals["ai_ready"] = ai_ready
+templates.env.globals["voice_ready"] = voice_ready
 templates.env.globals["speech_lang"] = speech_lang
 
 COOKIE = "kh_worker"

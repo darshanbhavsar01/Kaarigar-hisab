@@ -2,7 +2,7 @@
 
 from collections.abc import Callable
 
-from app.ai.llm import AllProvidersFailed, get_chain
+from app.ai.llm import AllProvidersFailed, NoProviderConfigured, get_chain
 from app.ai.prompts import build_system_prompt
 from app.schemas import ParsedEvent
 
@@ -17,10 +17,16 @@ class ExtractionFailed(Exception):
     """Every provider failed; the UI asks her to say it again."""
 
 
+class AIKeyMissing(ExtractionFailed):
+    """No LLM key is configured (e.g. a fresh Docker run); the UI says so plainly."""
+
+
 def extract(text: str, contractors: list[str], items: list[str]) -> ParsedEvent:
     system = build_system_prompt(contractors, items)
     try:
         return get_chain().generate(system, text[:MAX_TEXT], ParsedEvent)
+    except NoProviderConfigured as exc:
+        raise AIKeyMissing from exc
     except AllProvidersFailed as exc:
         raise ExtractionFailed from exc
 

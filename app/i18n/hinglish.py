@@ -106,6 +106,11 @@ STRINGS: dict[str, str] = {
     "material_kept": "maal wapas nahi mila",
     # Speech, questions, earnings, statement
     "listen": "Suno",
+    "ai_key_missing": (
+        "AI key set nahi hai. Bolkar entry ke liye .env mein Gemini ya Groq key daaliye; "
+        "hisaab, statement aur PDF chalte rahenge."
+    ),
+    "voice_key_missing": "Awaaz ke liye key set nahi hai",
     "speak_rupees": "{r} rupaye",
     "speak_rupees_paise": "{r} rupaye {p} paise",
     "say_total_due": "Kul {amount} baaki hain.",

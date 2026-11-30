@@ -17,6 +17,19 @@ Live: https://kaarigar-hisaab-481725276131.asia-south1.run.app
 - [docs/DESIGN.md](docs/DESIGN.md): design system and screens
 - [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md): Cloud Run setup
 
+## Run with Docker (one command)
+
+```bash
+docker compose up --build
+```
+
+Open http://localhost:8080 and tap **Demo dekhiye (Sunita ben)**. No `.env` and no API
+keys are needed: the demo ledger, dues, alerts, WhatsApp statement and Aamdani Pramaan PDF
+all work. Without keys the app says "AI key not set" for voice entry and "Voice key not
+set" for Suno. To turn those on, copy `.env.example` to `.env`, add a Gemini key (and
+optionally a Groq key), and run the command again. Data lives in the `kaarigar-data`
+Docker volume; `docker compose down -v` starts fresh. Works on amd64 and Apple Silicon.
+
 ## Local setup
 
 Requires Python 3.12. No Node or npm.

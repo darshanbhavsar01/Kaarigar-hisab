@@ -68,7 +68,8 @@ The container filesystem resets on restart.
   up; it still scales to zero when idle).
 
 ## Dockerfile essentials
-- `python:3.12-slim`, non-root user, Litestream `.deb`, `COPY` only `app/`, `deploy/` and
+- `python:3.12-slim`, non-root user, Litestream `.deb` picked by `TARGETARCH` (amd64 or
+  arm64), `COPY` only `app/`, `deploy/` and
   `pyproject.toml` (never the repo root); built CSS is committed.
 - `CMD /srv/deploy/run.sh` (uvicorn with `--proxy-headers`, wrapped by Litestream when
   the bucket is set).

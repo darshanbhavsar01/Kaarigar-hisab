@@ -26,7 +26,11 @@
 {%- endmacro %}
 
 {% macro suno(text, t, autoplay=false, cls="") -%}
-{% if text %}
+{% if text and not voice_ready() %}
+<span role="note" class="inline-flex min-h-12 shrink-0 items-center gap-2 rounded-btn border border-dashed border-border px-4 text-caption text-text-muted {{ cls }}">
+  {{ icon("volume-2", "size-5") }}{{ t.voice_key_missing }}
+</span>
+{% elif text %}
 {% set src = "/tts?key=" ~ tts_key(text, speech_lang(t._lang)) %}
 {# Plays the spoken version; "playing" only styles the button while audio runs. #}
 <button type="button" x-data="{ playing: false }" :aria-pressed="playing"

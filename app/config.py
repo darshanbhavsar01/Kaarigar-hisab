@@ -68,6 +68,20 @@ class Settings(BaseSettings):
     organiser_code: str = ""
 
     @property
+    def ai_ready(self) -> bool:
+        """True when at least one LLM key is set; without it voice entry cannot work."""
+        return bool(
+            self.gemini_api_key_primary or self.gemini_api_key_secondary or self.groq_api_key
+        )
+
+    @property
+    def voice_ready(self) -> bool:
+        """True when some TTS provider can speak (Cloud TTS or a Gemini key)."""
+        return self.cloud_tts_enabled or bool(
+            self.gemini_api_key_primary or self.gemini_api_key_secondary
+        )
+
+    @property
     def gemini_model_list(self) -> list[str]:
         return [m.strip() for m in self.gemini_models.split(",") if m.strip()]
 

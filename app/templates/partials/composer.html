@@ -13,6 +13,9 @@
   <button type="button" x-show="drafts.length && !offline" x-cloak @click="resend()"
           class="mb-2 inline-flex min-h-12 items-center rounded-full bg-brand-soft px-4 text-label font-semibold text-brand"
           x-text='{{ t.offline_waiting | tojson }}.replace("{n}", drafts.length)'></button>
+  {% if not ai_ready() %}
+  <p role="note" class="mb-2 rounded-card bg-warning-soft p-3 text-label">{{ t.ai_key_missing }}</p>
+  {% endif %}
   <div id="compose-result" aria-live="polite"></div>
   {# hx-on: clear the text box once the server has answered, ready for the next sentence. #}
   <form id="composer" hx-post="/compose" hx-target="#compose-result" hx-swap="innerHTML"

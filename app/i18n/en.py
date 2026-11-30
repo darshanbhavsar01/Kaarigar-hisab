@@ -115,6 +115,11 @@ STRINGS: dict[str, str] = {
     "material_kept": "material not returned",
     # Speech, questions, earnings, statement
     "listen": "Listen",
+    "ai_key_missing": (
+        "AI key not set. Voice entry needs a Gemini or Groq key in .env; "
+        "the ledger, statements and PDF still work."
+    ),
+    "voice_key_missing": "Voice key not set",
     "speak_rupees": "{r} rupees",
     "speak_rupees_paise": "{r} rupees {p} paise",
     "say_total_due": "Total due is {amount}.",

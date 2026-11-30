@@ -108,6 +108,11 @@ STRINGS: dict[str, str] = {
     "material_kept": "माल वापस नहीं मिला",
     # Speech, questions, earnings, statement
     "listen": "सुनो",
+    "ai_key_missing": (
+        "AI key सेट नहीं है। बोलकर एंट्री के लिए .env में Gemini या Groq key डालें; "
+        "हिसाब, स्टेटमेंट और PDF चलते रहेंगे।"
+    ),
+    "voice_key_missing": "आवाज़ के लिए key सेट नहीं है",
     "speak_rupees": "{r} रुपये",
     "speak_rupees_paise": "{r} रुपये {p} पैसे",
     "say_total_due": "कुल {amount} बाकी हैं।",

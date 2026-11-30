@@ -34,6 +34,10 @@ class AllProvidersFailed(Exception):
     """Every provider failed or was cooling down; the UI shows "Dobara boliye"."""
 
 
+class NoProviderConfigured(AllProvidersFailed):
+    """No AI key is set at all, so the UI can say that instead of "Dobara boliye"."""
+
+
 class LLMChain:
     def __init__(
         self,
@@ -49,6 +53,8 @@ class LLMChain:
         self._blocked_until: dict[str, float] = {}
 
     def generate(self, system: str, user: str, schema: type[T], image: Image | None = None) -> T:
+        if not self.providers:
+            raise NoProviderConfigured
         deadline = self.clock() + self.total_budget_s
         # Only pass `image` when there is one, so text-only providers keep a simple signature.
         extra = {"image": image} if image is not None else {}

@@ -10,7 +10,7 @@ from urllib.parse import urlparse
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, Response
 
-from app.ai.extract import ExtractionFailed, Extractor, get_extractor
+from app.ai.extract import AIKeyMissing, ExtractionFailed, Extractor, get_extractor
 from app.db import DbSession
 from app.i18n import get_strings
 from app.ledger.engine import LedgerError
@@ -89,6 +89,9 @@ def submit(
     items = list(dict.fromkeys(b.item for x in ledgers for b in x.batches))
     try:
         event = extractor(full, names, items)
+    except AIKeyMissing:
+        _record(session, worker, full, None)
+        return _notice(request, worker, "ai_key_missing", "warning")
     except ExtractionFailed:
         _record(session, worker, full, None)
         return _notice(request, worker, "err_say_again", "warning")

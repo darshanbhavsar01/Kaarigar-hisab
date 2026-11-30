@@ -13,8 +13,17 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlmodel import Session, SQLModel
 
+from app import web
+from app.config import Settings
 from app.db import get_engine
 from app.main import app
+
+
+@pytest.fixture(autouse=True)
+def keys_configured(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Pages render as if AI and voice keys are set, whatever the local .env holds."""
+    keys = Settings(gemini_api_key_primary="test-key", groq_api_key="test-key")
+    monkeypatch.setattr(web, "get_settings", lambda: keys)
 
 
 @pytest.fixture
