@@ -326,4 +326,17 @@ STRINGS: dict[str, str] = {
         "fn, Windows par Ctrl + Win) aur ek baat boliye. Chhodiye, phir Bhejo "
         "dabaiye."
     ),
+    # Phase 10: several entries in one sentence, spoken dates
+    "ask_step": "{i} / {n}",
+    "ask_date": "Kaunsa din?",
+    "date_today": "Aaj",
+    "date_yesterday": "Kal",
+    "date_day_before": "Parso",
+    "label_date": "Tareekh",
+    "stack_title": "{n} baatein",
+    "keep_action": "Rakho",
+    "confirm_all": "Sab sahi hai",
+    "err_too_many_actions": "Ek baar mein 6 tak baatein boliye.",
+    "err_nothing_kept": "Kuch nahi chuna. Kam se kam ek rakhiye.",
+    "say_all_correct": "Sab sahi hai?",
 }

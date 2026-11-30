@@ -1,0 +1,42 @@
+{
+  "text": "Rameshbhai pase thi 100 piece aari embroidery lidha, adhi rupiya bhaav, ane gai kale Sethji e 300 rupiya aapya",
+  "output": {
+    "actions": [
+      {
+        "event_type": "material_received",
+        "contractor_name": "Rameshbhai",
+        "item": "Aari embroidery",
+        "pieces": 100,
+        "rejected_pieces": null,
+        "rate_per_piece": 2.5,
+        "amount": null,
+        "deduction_amount": null,
+        "deduction_reason": null,
+        "material_returned": null,
+        "query_type": null,
+        "date_said": null,
+        "missing_fields": [],
+        "language_detected": null,
+        "confidence": 0.0
+      },
+      {
+        "event_type": "payment",
+        "contractor_name": "Sethji",
+        "item": null,
+        "pieces": null,
+        "rejected_pieces": null,
+        "rate_per_piece": null,
+        "amount": 300.0,
+        "deduction_amount": null,
+        "deduction_reason": null,
+        "material_returned": null,
+        "query_type": null,
+        "date_said": "gai kale",
+        "missing_fields": [],
+        "language_detected": null,
+        "confidence": 0.0
+      }
+    ],
+    "language_detected": "gu"
+  }
+}

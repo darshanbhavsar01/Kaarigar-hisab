@@ -15,7 +15,7 @@ redeploy. If time runs out, we stop at the last finished phase.
 | 8.1 | English as a full product language (gu, hi, hinglish, **en**) | 1 Dec | Done |
 | 8 | Trust loop: live Digital Parchi `/p/{id}`, agree / dispute, UPI link + QR | 1-3 Dec | Done (not yet redeployed; UPI apps untested) |
 | 9 | Voice reliability: Wispr Flow first, Gemini (AI Studio / Vertex AI) for audio fallback | 3-5 Dec | Code done; Vertex setup + redeploy pending (DEPLOYMENT.md) |
-| 10 | Multi-action voice dump + spoken dates ("kal", "10 Dec") | 5-7 Dec | |
+| 10 | Multi-action voice dump + spoken dates ("kal", "10 Dec") | 5-7 Dec | Done |
 | 11 | Karkhana mode: karigars, buyers, orders, margin, delivery risk, bill PDF | 7-9 Dec | |
 | 12 | Aaj Ka Munim: morning brief, vasooli queue, business questions | 9-10 Dec | |
 | 13 | Stretch: paper khata photo import, material issued per batch | 10-11 Dec | |

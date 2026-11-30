@@ -9,7 +9,7 @@ from decimal import Decimal
 from enum import StrEnum
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from app.ledger.engine import ContractorSummary
 
@@ -39,9 +39,38 @@ class ParsedEvent(BaseModel):
         None, description="for rejections: did the contractor give the rejected material back"
     )
     query_type: QueryType | None = None
+    date_said: str | None = Field(
+        None, description='day exactly as said ("kal", "parso", "10 Dec", "somvar"), else null'
+    )
     missing_fields: list[str] = Field(default_factory=list)
     language_detected: str | None = None
     confidence: float = 0.0
+
+
+MAX_ACTIONS = 6
+
+
+class ParsedActions(BaseModel):
+    """Everything in one breath: one entry per event, in the order she said them."""
+
+    actions: list[ParsedEvent] = Field(
+        default_factory=list, description=f"one per event, in spoken order (at most {MAX_ACTIONS})"
+    )
+    language_detected: str | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _wrap_single(cls, data: object) -> object:
+        # A bare single event (older fixtures, or a model that skips the wrapper).
+        if isinstance(data, dict) and "event_type" in data:
+            return {"actions": [data], "language_detected": data.get("language_detected")}
+        return data
+
+    @classmethod
+    def of(cls, parsed: "ParsedActions | ParsedEvent") -> "ParsedActions":
+        if isinstance(parsed, ParsedEvent):
+            return cls(actions=[parsed], language_detected=parsed.language_detected)
+        return parsed
 
 
 class Status(StrEnum):
@@ -136,8 +165,11 @@ class ConfirmRow:
 
 
 @dataclass(frozen=True)
-class ConfirmView:
-    token: str
+class ConfirmCard:
+    """One action on the confirm sheet."""
+
+    slot: int
+    step: str  # "1 / 3" when the sentence had several actions, else ""
     title: str
     icon: str
     rows: list[ConfirmRow]
@@ -146,5 +178,16 @@ class ConfirmView:
     batch_line: str | None
     alerts: list[AlertView]
     deduction_question: bool
+    date_label: str | None = None  # only when it is not today
+
+
+@dataclass(frozen=True)
+class ConfirmView:
+    token: str
+    cards: list[ConfirmCard]
     edit_text: str
     speech: str = ""
+
+    @property
+    def multi(self) -> bool:
+        return len(self.cards) > 1

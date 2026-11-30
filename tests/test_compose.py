@@ -304,7 +304,7 @@ def test_every_parse_is_logged(demo_client, voice) -> None:
         amount=50.0)  # fmt: skip
     log = rows(VoiceLog)[-1]
     assert log.raw_text == "Sethji ne 50 diye" and log.event_type == "payment"
-    assert json.loads(log.parsed_json)["amount"] == 50.0
+    assert json.loads(log.parsed_json)["actions"][0]["amount"] == 50.0
 
 
 def test_tampered_tokens_are_rejected(demo_client, voice) -> None:

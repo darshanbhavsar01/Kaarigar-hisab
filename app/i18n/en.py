@@ -338,4 +338,17 @@ STRINGS: dict[str, str] = {
         "Tap the box above, hold the Wispr Flow key (fn on Mac, Ctrl + Win on "
         "Windows) and speak one sentence. Let go, then tap Send."
     ),
+    # Phase 10: several entries in one sentence, spoken dates
+    "ask_step": "{i} / {n}",
+    "ask_date": "Which day?",
+    "date_today": "Today",
+    "date_yesterday": "Yesterday",
+    "date_day_before": "Day before yesterday",
+    "label_date": "Date",
+    "stack_title": "{n} entries",
+    "keep_action": "Keep",
+    "confirm_all": "Yes, all correct",
+    "err_too_many_actions": "Please say up to 6 things at a time.",
+    "err_nothing_kept": "Nothing is ticked. Keep at least one.",
+    "say_all_correct": "Is all of this correct?",
 }

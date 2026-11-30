@@ -34,6 +34,9 @@ app/
   services/
     ledger_view.py        # DB rows -> ledger inputs -> view models (no maths in routes)
     compose.py            # ParsedEvent -> Ask | Ready(PendingEvent) | Notice
+    stack.py              # several actions per sentence: resolve in order, in-memory
+                          #   simulation so action 2 sees action 1, typed answers
+    dates.py              # "kal" / "parso" / "10 Dec" / "somvar" -> date (or ask)
     confirm_view.py       # PendingEvent -> confirm sheet rows + alerts it would trigger
     tokens.py             # signed, expiring draft / pending tokens (itsdangerous)
     speech.py             # spoken sentences from ledger numbers (read-back, Suno)
@@ -92,17 +95,23 @@ Money columns use a `DecimalText` type (stored as exact text) so SQLite never ro
 through float. Batch `status` is not stored: open/closed is computed from pending pieces.
 
 ## AI extraction contract
-`ParsedEvent` (Pydantic, every field optional except `event_type`):
+The model returns `ParsedActions {actions: list[ParsedEvent] (at most 6, in spoken order),
+language_detected}`; a bare single event is wrapped, so older fixtures still validate.
+Each `ParsedEvent` (Pydantic, every field optional except `event_type`):
 ```
 event_type: Literal["material_received","work_returned","rejected","payment","query","unknown"]
 contractor_name, item, pieces, rejected_pieces, rate_per_piece, amount,
 deduction_amount, deduction_reason, material_returned, query_type,
+date_said ("kal", "parso", "10 Dec", copied verbatim),
 missing_fields: list[str], language_detected, confidence: float
 ```
 `rejected_pieces` lets one sentence carry a return and a rejection ("180 wapas diye, 20
 reject"). Numbers are floats in the LLM schema and become `Decimal` via `str()` before
 any ledger use. Names and items always come back in Latin script so fuzzy matching works
-for Devanagari and Gujarati input. Recorded real outputs live in `tests/fixtures/extract/`.
+for Devanagari and Gujarati input. Recorded real outputs live in `tests/fixtures/extract/`
+(single events) and `tests/fixtures/extract_multi/` (several events, spoken dates).
+`app/services/dates.py` turns `date_said` into a date in Python (word lists in
+`app/i18n/date_words.py`); anything unclear or in the future asks "Kaunsa din?".
 
 Free tier reality: Gemini allows about 20 requests/day per model per key, so the chain
 (2 keys x 3 models + Groq) matters. A 429 cools that model down for Gemini's own
@@ -147,9 +156,12 @@ arrives in the composer box like typing.
    `ai.stt` transcript -> the same pipeline as step 1; sheets show "Aapne kaha: ...".
    Audio stays in memory only.
 2. `POST /compose/answer` (draft, field, value) -> a tapped chip fills exactly that field.
-3. `POST /compose/confirm` (token, deduction_agreed) -> `services.events.apply`
-   (re-checks every guard; a double tap cannot save twice) -> `HX-Redirect` to the same
-   page with `?saved=1`, which shows the toast and fresh numbers.
+   Several actions in one sentence form a `Stack`: questions come one at a time
+   ("2 / 3"), and the confirm sheet shows one card per action, each with a "keep" tick.
+3. `POST /compose/confirm` (token, keep[], agreed[]) -> `services.events.apply_many`
+   (all kept actions in one transaction, in order, placeholder ids for records made
+   earlier in the same sentence swapped for real ones; every guard re-checked; a double
+   tap cannot save twice) -> `HX-Redirect` to the same page with `?saved=1`.
 4. `GET /tts?key=...` (signed text + language) -> cached WAV.
 5. `GET /contractors/{id}` -> detail with agreed / changed badges per batch;
    `GET /share/{contractor_id}` -> preview of the short link message (and the full text

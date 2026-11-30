@@ -1,0 +1,42 @@
+{
+  "text": "परसों सेठजी को 40 पीस वापस दिए, 5 रिजेक्ट, माल वापस मिल गया। आज रमेशभाई से 200 रुपये मिले।",
+  "output": {
+    "actions": [
+      {
+        "event_type": "work_returned",
+        "contractor_name": "Sethji",
+        "item": null,
+        "pieces": 40,
+        "rejected_pieces": 5,
+        "rate_per_piece": null,
+        "amount": null,
+        "deduction_amount": null,
+        "deduction_reason": null,
+        "material_returned": true,
+        "query_type": null,
+        "date_said": "परसों",
+        "missing_fields": [],
+        "language_detected": null,
+        "confidence": 0.0
+      },
+      {
+        "event_type": "payment",
+        "contractor_name": "Rameshbhai",
+        "item": null,
+        "pieces": null,
+        "rejected_pieces": null,
+        "rate_per_piece": null,
+        "amount": 200.0,
+        "deduction_amount": null,
+        "deduction_reason": null,
+        "material_returned": null,
+        "query_type": null,
+        "date_said": "आज",
+        "missing_fields": [],
+        "language_detected": null,
+        "confidence": 0.0
+      }
+    ],
+    "language_detected": "hi"
+  }
+}

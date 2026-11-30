@@ -1,0 +1,59 @@
+{
+  "text": "Rameshbhai se zari border ke 200 piece liye 3 rupiya, kal ke 150 wapas diye, aur 500 rupiya mile",
+  "output": {
+    "actions": [
+      {
+        "event_type": "material_received",
+        "contractor_name": "Rameshbhai",
+        "item": "Zari border",
+        "pieces": 200,
+        "rejected_pieces": null,
+        "rate_per_piece": 3.0,
+        "amount": null,
+        "deduction_amount": null,
+        "deduction_reason": null,
+        "material_returned": null,
+        "query_type": null,
+        "date_said": null,
+        "missing_fields": [],
+        "language_detected": null,
+        "confidence": 0.0
+      },
+      {
+        "event_type": "work_returned",
+        "contractor_name": "Rameshbhai",
+        "item": null,
+        "pieces": 150,
+        "rejected_pieces": null,
+        "rate_per_piece": null,
+        "amount": null,
+        "deduction_amount": null,
+        "deduction_reason": null,
+        "material_returned": null,
+        "query_type": null,
+        "date_said": "kal",
+        "missing_fields": [],
+        "language_detected": null,
+        "confidence": 0.0
+      },
+      {
+        "event_type": "payment",
+        "contractor_name": "Rameshbhai",
+        "item": null,
+        "pieces": null,
+        "rejected_pieces": null,
+        "rate_per_piece": null,
+        "amount": 500.0,
+        "deduction_amount": null,
+        "deduction_reason": null,
+        "material_returned": null,
+        "query_type": null,
+        "date_said": null,
+        "missing_fields": [],
+        "language_detected": null,
+        "confidence": 0.0
+      }
+    ],
+    "language_detected": "hinglish"
+  }
+}

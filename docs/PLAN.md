@@ -282,7 +282,7 @@ As built:
    (shown on the sheet); otherwise ask with chips. Receipts and payments always ask.
 10. **Item is required for a new batch.** If not said, ask "Kaunsa kaam?" with her items.
     Spoken items snap to her existing spelling (fuzzy >= 85) so rates can be suggested.
-11. **Event date is today.** "Kal" (yesterday) is not handled yet.
+11. **Event date.** Closed in Phase 10: spoken days ("kal", "parso", "10 Dec", "somvar") resolve in `app/services/dates.py`; unclear days ask one question.
 12. **Questions** ("kitne baaki?") get a "coming soon" notice until Phase 4.
 
 13. **Demo total.** The seed keeps PRODUCT.md's numbers (₹640, ₹268/day). The live steps

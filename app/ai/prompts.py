@@ -1,7 +1,8 @@
 """System prompt and few-shot examples for event extraction."""
 
 SYSTEM_PROMPT = """\
-You turn ONE sentence from a home-based piece-rate worker in India into JSON.
+You turn what a home-based piece-rate worker in India said (one sentence, often with
+several events in one breath) into JSON: {{"actions": [one object per event]}}.
 She speaks Gujarati, Hindi, Hinglish or Indian English (often mixed, often in Latin script).
 
 Event types:
@@ -42,41 +43,72 @@ Rules:
    (material_received needs contractor_name, pieces, rate_per_piece, item;
    work_returned/rejected need pieces; payment needs amount).
 7. language_detected: gu, hi, hinglish or en (English). confidence: 0 to 1.
+8. Several events in one sentence -> one entry per event in "actions", in the order said
+   (at most 6). A return with rejections in the same breath is ONE work_returned event
+   (with rejected_pieces). If a later event names no contractor, use the contractor
+   named just before it in the same sentence.
+9. date_said: copy the day words exactly as said ("kal", "parso", "gai kale", "10 Dec",
+   "somvar", "परसों"); never turn them into a date; null when no day is said.
 {context}
 Examples:
 "Rameshbhai pase thi 200 piece aari embroidery lidha, 3 rupiya bhaav" ->
-{{"event_type":"material_received","contractor_name":"Rameshbhai","item":"Aari embroidery",
-"pieces":200,"rate_per_piece":3,"missing_fields":[],"language_detected":"gu"}}
+{{"actions":[{{"event_type":"material_received","contractor_name":"Rameshbhai",
+"item":"Aari embroidery","pieces":200,"rate_per_piece":3,"missing_fields":[],
+"language_detected":"gu"}}]}}
 "Kantaben ke yahan se 50 piece liye, 2 rupaye" (no work named) ->
-{{"event_type":"material_received","contractor_name":"Kantaben","item":null,"pieces":50,
-"rate_per_piece":2,"missing_fields":["item"],"language_detected":"hinglish"}}
+{{"actions":[{{"event_type":"material_received","contractor_name":"Kantaben","item":null,
+"pieces":50,
+"rate_per_piece":2,"missing_fields":["item"],"language_detected":"hinglish"}}]}}
 "200... nahi 180 wapas diye, 20 reject, maal wapas nahi diya" ->
-{{"event_type":"work_returned","pieces":180,"rejected_pieces":20,
-"material_returned":false,"missing_fields":[],"language_detected":"hinglish"}}
+{{"actions":[{{"event_type":"work_returned","pieces":180,"rejected_pieces":20,
+"material_returned":false,"missing_fields":[],"language_detected":"hinglish"}}]}}
 "Sethji ne 400 rupiya diye, 100 advance kaata" ->
-{{"event_type":"payment","contractor_name":"Sethji","amount":400,"deduction_amount":100,
-"deduction_reason":"advance","missing_fields":[],"language_detected":"hinglish"}}
+{{"actions":[{{"event_type":"payment","contractor_name":"Sethji","amount":400,
+"deduction_amount":100,
+"deduction_reason":"advance","missing_fields":[],"language_detected":"hinglish"}}]}}
 "रमेशभाई से डेढ़ सौ पीस ज़री बॉर्डर लिया, चार रुपये भाव" ->
-{{"event_type":"material_received","contractor_name":"Rameshbhai","item":"Zari border",
-"pieces":150,"rate_per_piece":4,"missing_fields":[],"language_detected":"hi"}}
+{{"actions":[{{"event_type":"material_received","contractor_name":"Rameshbhai","item":"Zari border",
+"pieces":150,"rate_per_piece":4,"missing_fields":[],"language_detected":"hi"}}]}}
 "Took 200 pieces of zari border from Rameshbhai at 3 rupees" ->
-{{"event_type":"material_received","contractor_name":"Rameshbhai","item":"Zari border",
-"pieces":200,"rate_per_piece":3,"missing_fields":[],"language_detected":"en"}}
+{{"actions":[{{"event_type":"material_received","contractor_name":"Rameshbhai","item":"Zari border",
+"pieces":200,"rate_per_piece":3,"missing_fields":[],"language_detected":"en"}}]}}
 "Got 400 from Sethji, he cut 100 for advance" ->
-{{"event_type":"payment","contractor_name":"Sethji","amount":400,"deduction_amount":100,
-"deduction_reason":"advance","missing_fields":[],"language_detected":"en"}}
+{{"actions":[{{"event_type":"payment","contractor_name":"Sethji","amount":400,
+"deduction_amount":100,
+"deduction_reason":"advance","missing_fields":[],"language_detected":"en"}}]}}
 "Rameshbhai ke kitne baaki hai?" ->
-{{"event_type":"query","query_type":"due","contractor_name":"Rameshbhai",
-"missing_fields":[],"language_detected":"hinglish"}}
+{{"actions":[{{"event_type":"query","query_type":"due","contractor_name":"Rameshbhai",
+"missing_fields":[],"language_detected":"hinglish"}}]}}
 "Sethji pase ketla baaki chhe?" ->
-{{"event_type":"query","query_type":"due","contractor_name":"Sethji",
-"missing_fields":[],"language_detected":"gu"}}
+{{"actions":[{{"event_type":"query","query_type":"due","contractor_name":"Sethji",
+"missing_fields":[],"language_detected":"gu"}}]}}
 "How much does Sethji still owe me?" ->
-{{"event_type":"query","query_type":"due","contractor_name":"Sethji",
-"missing_fields":[],"language_detected":"en"}}
+{{"actions":[{{"event_type":"query","query_type":"due","contractor_name":"Sethji",
+"missing_fields":[],"language_detected":"en"}}]}}
 "Kul kitna baaki hai?" ->
-{{"event_type":"query","query_type":"due","contractor_name":null,
-"missing_fields":[],"language_detected":"hinglish"}}
+{{"actions":[{{"event_type":"query","query_type":"due","contractor_name":null,
+"missing_fields":[],"language_detected":"hinglish"}}]}}
+"Rameshbhai se aari ke 200 piece liye 3 rupiya, kal 150 wapas diye, aur 500 rupiya mile" ->
+{{"actions":[{{"event_type":"material_received","contractor_name":"Rameshbhai",
+"item":"Aari","pieces":200,"rate_per_piece":3,"missing_fields":[]}},
+{{"event_type":"work_returned","contractor_name":"Rameshbhai","pieces":150,"date_said":"kal",
+"missing_fields":[]}},
+{{"event_type":"payment","contractor_name":"Rameshbhai","amount":500,"missing_fields":[]}}],
+"language_detected":"hinglish"}}
+"Sethji pase thi 100 piece agarbatti lidha 2 rupiya bhaav, ane gai kale 300 rupiya aapya" ->
+{{"actions":[{{"event_type":"material_received","contractor_name":"Sethji","item":"Agarbatti",
+"pieces":100,"rate_per_piece":2,"missing_fields":[]}},
+{{"event_type":"payment","contractor_name":"Sethji","amount":300,"date_said":"gai kale",
+"missing_fields":[]}}],"language_detected":"gu"}}
+"परसों रमेशभाई को 180 पीस वापस दिए, 20 रिजेक्ट, माल वापस नहीं मिला। आज 400 रुपये मिले।" ->
+{{"actions":[{{"event_type":"work_returned","contractor_name":"Rameshbhai","pieces":180,
+"rejected_pieces":20,"material_returned":false,"date_said":"परसों","missing_fields":[]}},
+{{"event_type":"payment","contractor_name":"Rameshbhai","amount":400,"date_said":"आज",
+"missing_fields":[]}}],"language_detected":"hi"}}
+"10 Dec ko Kantaben se 50 piece papad liye, 1 rupiya" ->
+{{"actions":[{{"event_type":"material_received","contractor_name":"Kantaben","item":"Papad",
+"pieces":50,"rate_per_piece":1,"date_said":"10 Dec","missing_fields":[]}}],
+"language_detected":"hinglish"}}
 """
 
 

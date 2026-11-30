@@ -5,6 +5,7 @@ batch (FIFO), whether a rate can be suggested, and what single question to ask w
 something is missing. The LLM only supplied the raw fields in `ParsedEvent`.
 """
 
+import datetime as dt
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from typing import Literal
@@ -16,6 +17,7 @@ from app.i18n import Strings
 from app.i18n.numbers import format_inr
 from app.ledger import engine as le
 from app.schemas import ParsedEvent
+from app.services import dates
 from app.services.ledger_view import ContractorLedger
 
 MATCH_CUTOFF = 85  # rapidfuzz WRatio: "Ramesh bhai" ~95, "Mahesh" vs "Rameshbhai" ~60
@@ -48,6 +50,8 @@ class PendingEvent(BaseModel):
     deduction: Decimal = Decimal("0")
     deduction_reason: str | None = None
     material_returned: bool | None = None
+    date: dt.date | None = None  # resolved from date_said; None means today
+    slot: int = 0  # position in a multi-action sentence
 
 
 @dataclass(frozen=True)
@@ -75,7 +79,7 @@ class Notice:
 
 
 Outcome = Ask | Ready | Notice
-ANSWER_FIELDS = {"contractor_id", "pieces", "rate", "item", "material_returned", "amount"}
+ANSWER_FIELDS = {"contractor_id", "pieces", "rate", "item", "material_returned", "amount", "date"}
 
 
 def to_money(value: float) -> Decimal:
@@ -137,16 +141,30 @@ def pick_contractor(
     return _ask_contractor(pool, t["ask_contractor"])
 
 
-def resolve(draft: Draft, ledgers: list[ContractorLedger], t: Strings) -> Outcome:
+def resolve(
+    draft: Draft, ledgers: list[ContractorLedger], t: Strings, today: dt.date | None = None
+) -> Outcome:
     match draft.event.event_type:
         case "material_received":
-            return _received(draft, ledgers, t)
+            outcome = _received(draft, ledgers, t)
         case "work_returned" | "rejected":
-            return _work(draft, ledgers, t)
+            outcome = _work(draft, ledgers, t)
         case "payment":
-            return _payment(draft, ledgers, t)
+            outcome = _payment(draft, ledgers, t)
         case _:
             return Notice(t["err_not_understood"])
+    if not isinstance(outcome, Ready):
+        return outcome
+    today = today or dt.date.today()
+    when = dates.resolve(draft.event.date_said, today)
+    if when is None:  # a day was said but is unclear: ask, never guess
+        return Ask("date", t["ask_date"], date_chips(t, today))
+    return Ready(outcome.pending.model_copy(update={"date": when}))
+
+
+def date_chips(t: Strings, today: dt.date) -> tuple[Chip, ...]:
+    days = (("date_today", 0), ("date_yesterday", 1), ("date_day_before", 2))
+    return tuple(Chip(t[k], (today - dt.timedelta(days=n)).isoformat()) for k, n in days)
 
 
 def _rate_chips(ledger: ContractorLedger | None) -> tuple[Chip, ...]:
@@ -248,6 +266,8 @@ def apply_answer(draft: Draft, field: str, value: str) -> Draft:
                 update = {"rate_per_piece" if field == "rate" else "amount": float(number)}
             case "item":
                 update = {"item": value.strip()[:60] or None}
+            case "date":
+                update = {"date_said": dt.date.fromisoformat(value).isoformat()}
             case _:
                 update = {"material_returned": value == "true"}
     except InvalidOperation as exc:

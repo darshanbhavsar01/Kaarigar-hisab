@@ -11,6 +11,7 @@ from app.models import Worker, utcnow
 from app.services import sharing, tokens
 from app.services.confirm_view import build_confirm
 from app.services.ledger_view import load_ledgers
+from app.services.stack import PendingStack, Step
 from app.services.statements import build_link_message, whatsapp_link
 from app.web import current_worker, render
 
@@ -50,7 +51,8 @@ def review_claim(
         raise HTTPException(status_code=404)
     t = get_strings(worker.language)
     ledgers = load_ledgers(session, _wid(worker))
-    view = build_confirm(pending, ledgers, t, worker.language, tokens.sign_pending(pending), "")
+    token = tokens.sign_pending(PendingStack(log_id=pending.log_id, items=[pending]))
+    view = build_confirm([Step(pending, ledgers)], t, worker.language, token, "")
     return render(request, "partials/confirm_sheet.html", worker.language, c=view)
 
 

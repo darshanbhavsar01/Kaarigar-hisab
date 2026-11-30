@@ -317,4 +317,17 @@ STRINGS: dict[str, str] = {
         "ઉપરના બોક્સ પર ટેપ કરો, Wispr Flow ની કી દબાવી રાખો (Mac પર fn, "
         "Windows પર Ctrl + Win) અને એક વાત બોલો. છોડો, પછી મોકલો દબાવો."
     ),
+    # Phase 10: several entries in one sentence, spoken dates
+    "ask_step": "{i} / {n}",
+    "ask_date": "કયો દિવસ?",
+    "date_today": "આજે",
+    "date_yesterday": "ગઈ કાલે",
+    "date_day_before": "પરમ દિવસે",
+    "label_date": "તારીખ",
+    "stack_title": "{n} વાતો",
+    "keep_action": "રાખો",
+    "confirm_all": "બધું બરાબર છે",
+    "err_too_many_actions": "એક વારમાં 6 સુધી વાતો બોલો.",
+    "err_nothing_kept": "કંઈ પસંદ નથી. ઓછામાં ઓછું એક રાખો.",
+    "say_all_correct": "બધું બરાબર છે?",
 }

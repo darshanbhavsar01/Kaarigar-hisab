@@ -19,17 +19,19 @@ from app.db import DbSession
 from app.i18n import get_strings
 from app.ledger.engine import LedgerError
 from app.models import VoiceLog, Worker
-from app.schemas import ParsedEvent
-from app.services import compose, dictionary, queries, sharing, tokens
+from app.schemas import MAX_ACTIONS, ParsedActions, ParsedEvent
+from app.services import compose, dictionary, queries, sharing, stack, tokens
 from app.services.confirm_view import build_confirm
-from app.services.events import AlreadySaved, apply
+from app.services.events import AlreadySaved, apply_many
 from app.services.ledger_view import ContractorLedger, load_ledgers
+from app.services.stack import PendingStack, Stack
 from app.web import current_worker, render
 
 router = APIRouter(prefix="/compose")
 CurrentWorker = Annotated[Worker, Depends(current_worker)]
 ExtractorDep = Annotated[Extractor, Depends(get_extractor)]
 TranscribeDep = Annotated[Transcribe, Depends(get_transcriber)]
+EVENT_TYPES = {"material_received", "work_returned", "rejected", "payment"}
 
 
 @dataclass(frozen=True)
@@ -54,12 +56,14 @@ def _notice(request: Request, worker: Worker, key: str, severity: str = "info") 
 
 
 def _record(
-    session: DbSession, worker: Worker, text: str, event: ParsedEvent | None, heard: Heard
+    session: DbSession, worker: Worker, text: str, parsed: ParsedActions | None, heard: Heard
 ) -> int:
     """Audit trail: every transcript and parse is kept, confirmed or not."""
+    kinds = [a.event_type for a in parsed.actions] if parsed else []
     log = VoiceLog(
-        worker_id=_wid(worker), raw_text=text, event_type=event.event_type if event else None,
-        parsed_json=event.model_dump_json() if event else None, source=heard.source,
+        worker_id=_wid(worker), raw_text=text,
+        event_type=(kinds[0] if len(kinds) == 1 else "multi") if kinds else None,
+        parsed_json=parsed.model_dump_json() if parsed else None, source=heard.source,
         stt_ms=heard.stt_ms,
     )  # fmt: skip
     session.add(log)
@@ -69,22 +73,20 @@ def _record(
 
 
 def _render_outcome(
-    request: Request, worker: Worker, session: DbSession, draft: compose.Draft,
-    ledgers: list[ContractorLedger], heard: str = "",
+    request: Request, worker: Worker, current: Stack, ledgers: list[ContractorLedger],
+    heard: str = "",
 ) -> HTMLResponse:  # fmt: skip
+    """One question (with "2 / 3" when several actions), the confirm sheet, or a notice."""
     t, lang = get_strings(worker.language), worker.language
-    if draft.event.event_type == "query":
-        assert worker.id is not None
-        reply = queries.answer(session, worker.id, draft.event, t, dt.date.today(), draft.text)
-        return render(request, "partials/query_answer.html", lang, a=reply, heard=heard)
-    match compose.resolve(draft, ledgers, t):
-        case compose.Ask() as ask:
-            return render(request, "partials/compose_ask.html", lang, ask=ask,
-                          draft=tokens.sign_draft(draft), heard=heard)  # fmt: skip
-        case compose.Ready(pending=pending):
-            view = build_confirm(
-                pending, ledgers, t, lang, tokens.sign_pending(pending), draft.text
-            )
+    match stack.resolve_stack(current, ledgers, t):
+        case stack.StackAsk(ask=ask, index=i, total=n):
+            asking = current.model_copy(update={"asking": i, "asking_field": ask.field})
+            step = t["ask_step"].format(i=i + 1, n=n) if n > 1 else ""
+            return render(request, "partials/compose_ask.html", lang, ask=ask, step=step,
+                          draft=tokens.sign_stack(asking), heard=heard)  # fmt: skip
+        case stack.StackReady(steps=steps):
+            pending = PendingStack(log_id=current.log_id, items=[s.pending for s in steps])
+            view = build_confirm(steps, t, lang, tokens.sign_pending(pending), current.text)
             return render(request, "partials/confirm_sheet.html", lang, c=view, heard=heard)
         case compose.Notice() as notice:
             return render(request, "partials/compose_notice.html", lang, text=notice.text,
@@ -101,22 +103,51 @@ def _process(
     draft: str, heard: Heard,
 ) -> HTMLResponse:  # fmt: skip
     """One sentence, typed, dictated or transcribed, through the same pipeline."""
-    previous = tokens.read_draft(draft) if draft else None
+    previous = tokens.read_stack(draft) if draft else None
+    ledgers = load_ledgers(session, _wid(worker))
+    if previous is not None and len(previous.drafts) > 1:
+        # An answer to one of several actions is read for that field only; extracting
+        # the whole sentence again could reorder or merge the actions.
+        t = get_strings(worker.language)
+        updated = stack.typed_answer(previous, text, ledgers, t, dt.date.today())
+        return _render_outcome(request, worker, updated or previous, ledgers, heard.transcript)
     # An answer given after a question is read together with the original sentence.
     full = f"{previous.text}. {text}" if previous else text
-    ledgers = load_ledgers(session, _wid(worker))
     try:
-        event = extractor(full, *_names_items(ledgers))
+        parsed = ParsedActions.of(extractor(full, *_names_items(ledgers)))
     except AIKeyMissing:
         _record(session, worker, full, None, heard)
         return _notice(request, worker, "ai_key_missing", "warning")
     except ExtractionFailed:
         _record(session, worker, full, None, heard)
         return _notice(request, worker, "err_say_again", "warning")
-    chosen = previous.contractor_id if previous else None
-    log_id = _record(session, worker, full, event, heard)
-    new = compose.Draft(text=full, event=event, log_id=log_id, contractor_id=chosen)
-    return _render_outcome(request, worker, session, new, ledgers, heard.transcript)
+    log_id = _record(session, worker, full, parsed, heard)
+    chosen = previous.drafts[0].contractor_id if previous and previous.drafts else None
+    current = stack.new_stack(full, log_id, _events(parsed), chosen)
+    return _start(request, worker, session, current, parsed, ledgers, heard)
+
+
+def _events(parsed: ParsedActions) -> list[ParsedEvent]:
+    return [a for a in parsed.actions if a.event_type in EVENT_TYPES]
+
+
+def _start(
+    request: Request, worker: Worker, session: DbSession, current: Stack,
+    parsed: ParsedActions, ledgers: list[ContractorLedger], heard: Heard,
+) -> HTMLResponse:  # fmt: skip
+    """Ledger events become a stack; a question alone is answered; else say it again."""
+    t, lang = get_strings(worker.language), worker.language
+    questions = [a for a in parsed.actions if a.event_type == "query"]
+    if not current.drafts and questions:
+        day = dt.date.today()
+        reply = queries.answer(session, _wid(worker), questions[0], t, day, current.text)
+        return render(request, "partials/query_answer.html", lang, a=reply,
+                      heard=heard.transcript)  # fmt: skip
+    if not current.drafts:
+        return _notice(request, worker, "err_not_understood")
+    if len(current.drafts) > MAX_ACTIONS:
+        return _notice(request, worker, "err_too_many_actions", "warning")
+    return _render_outcome(request, worker, current, ledgers, heard.transcript)
 
 
 @router.post("", response_class=HTMLResponse)
@@ -167,27 +198,38 @@ def answer(
     request: Request, worker: CurrentWorker, session: DbSession,
     draft: Annotated[str, Form()], field: Annotated[str, Form()], value: Annotated[str, Form()],
 ) -> HTMLResponse:  # fmt: skip
-    current = tokens.read_draft(draft)
+    current = tokens.read_stack(draft)
     if current is None:
         return _notice(request, worker, "err_expired", "warning")
     try:
-        updated = compose.apply_answer(current, field, value)
-    except ValueError as exc:
+        updated = stack.answer(current, field, value)
+    except (ValueError, IndexError) as exc:
         raise HTTPException(status_code=400) from exc
     ledgers = load_ledgers(session, _wid(worker))
-    return _render_outcome(request, worker, session, updated, ledgers)
+    return _render_outcome(request, worker, updated, ledgers)
 
 
 @router.post("/confirm", response_class=HTMLResponse)
 def confirm(
     request: Request, worker: CurrentWorker, session: DbSession,
-    token: Annotated[str, Form()], deduction_agreed: Annotated[str, Form()] = "",
+    token: Annotated[str, Form()], keep: Annotated[list[int] | None, Form()] = None,
+    agreed: Annotated[list[int] | None, Form()] = None,
+    deduction_agreed: Annotated[str, Form()] = "",
 ) -> Response:  # fmt: skip
+    """Saves the actions still ticked on the sheet ("keep"), all or nothing. `agreed`
+    lists the actions whose deduction she accepts."""
     pending = tokens.read_pending(token)
     if pending is None:
         return _notice(request, worker, "err_expired", "warning")
+    items = pending.items
+    if len(items) > 1:
+        items = [p for p in items if p.slot in set(keep or [])]
+    if not items:
+        return _notice(request, worker, "err_nothing_kept", "warning")
+    ok = set(agreed or []) | ({pending.items[0].slot} if deduction_agreed == "yes" else set())
     try:
-        apply(session, _wid(worker), pending, deduction_agreed == "yes", dt.date.today())
+        today = dt.date.today()
+        apply_many(session, _wid(worker), pending.log_id, [(p, p.slot in ok) for p in items], today)
         sharing.settle_claim_for_log(session, pending.log_id)
     except AlreadySaved:
         pass  # a double tap: the first one already saved it

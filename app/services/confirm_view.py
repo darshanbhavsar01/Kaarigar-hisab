@@ -7,10 +7,11 @@ from app.i18n import Strings, format_date, speech_strings
 from app.i18n.numbers import format_inr
 from app.ledger import alerts as al
 from app.ledger import engine as le
-from app.schemas import AlertView, ConfirmRow, ConfirmView
+from app.schemas import AlertView, ConfirmCard, ConfirmRow, ConfirmView
 from app.services import speech
 from app.services.compose import PendingEvent
 from app.services.ledger_view import ContractorLedger, alert_text, batch_labels
+from app.services.stack import Step
 
 TITLES = {
     "material_received": ("title_received", "package"),
@@ -21,24 +22,40 @@ TITLES = {
 
 
 def build_confirm(
-    pending: PendingEvent, ledgers: list[ContractorLedger], t: Strings, lang: str,
-    token: str, text: str,
+    steps: list[Step], t: Strings, lang: str, token: str, text: str,
+    today: dt.date | None = None,
 ) -> ConfirmView:  # fmt: skip
+    """One sheet for every action of the sentence; one read-back that ends with one
+    question ("Sahi hai?" / "Sab sahi hai?")."""
+    today = today or dt.date.today()
+    cards, spoken, ts = [], [], speech_strings(t)
+    for step in steps:
+        card = _card(step, t, lang, today, len(steps))
+        cards.append(card)
+        spoken.append(speech.confirm(step.pending, card.contractor, ts, ask=False))
+    spoken.append(ts["say_all_correct"] if len(steps) > 1 else ts["say_is_correct"])
+    return ConfirmView(token=token, cards=cards, edit_text=text, speech=" ".join(spoken))
+
+
+def _card(step: Step, t: Strings, lang: str, today: dt.date, total: int) -> ConfirmCard:
+    pending, ledgers = step.pending, step.ledgers
     ledger = next((x for x in ledgers if x.id == pending.contractor_id), None)
     title_key, icon = TITLES[pending.kind]
     name = ledger.contractor.name if ledger else (pending.new_contractor or "")
-    return ConfirmView(
-        token=token,
+    when = pending.date
+    return ConfirmCard(
+        slot=pending.slot,
+        step=t["ask_step"].format(i=pending.slot + 1, n=total) if total > 1 else "",
         title=t[title_key],
         icon=icon,
         rows=_rows(pending, t),
         contractor=name,
-        contractor_new=ledger is None,
+        # A contractor first named earlier in this same sentence is still new.
+        contractor_new=ledger is None or ledger.id < 0,
         batch_line=_batch_line(pending, ledger, t, lang),
         alerts=_alerts(pending, ledger, t),
         deduction_question=pending.deduction > 0,
-        edit_text=text,
-        speech=speech.confirm(pending, name, speech_strings(t)),
+        date_label=format_date(when, lang) if when and when != today else None,
     )
 
 

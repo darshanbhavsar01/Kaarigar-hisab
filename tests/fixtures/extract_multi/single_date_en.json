@@ -1,0 +1,25 @@
+{
+  "text": "On 10 Dec I got 50 pieces of papad from Kantaben at 1 rupee",
+  "output": {
+    "actions": [
+      {
+        "event_type": "material_received",
+        "contractor_name": "Kantaben",
+        "item": "Papad",
+        "pieces": 50,
+        "rejected_pieces": null,
+        "rate_per_piece": 1.0,
+        "amount": null,
+        "deduction_amount": null,
+        "deduction_reason": null,
+        "material_returned": null,
+        "query_type": null,
+        "date_said": "10 Dec",
+        "missing_fields": [],
+        "language_detected": null,
+        "confidence": 0.0
+      }
+    ],
+    "language_detected": "en"
+  }
+}

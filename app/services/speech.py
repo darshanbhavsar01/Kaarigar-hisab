@@ -27,8 +27,9 @@ def contractor(name: str, due: Decimal, pending: int, ts: Strings) -> str:
                                        pending=pending)  # fmt: skip
 
 
-def confirm(p: "PendingEvent", name: str, ts: Strings) -> str:
-    """Read-back for the confirm sheet, ending with "Is this correct?"."""
+def confirm(p: "PendingEvent", name: str, ts: Strings, ask: bool = True) -> str:
+    """Read-back for one action; ends with "Is this correct?" unless `ask` is False (a
+    multi-action sheet asks once at the end)."""
     parts: list[str] = []
     if p.kind == "material_received":
         rate = money(p.rate or Decimal(0), ts)
@@ -43,7 +44,8 @@ def confirm(p: "PendingEvent", name: str, ts: Strings) -> str:
             parts.append(ts["say_returned"].format(contractor=name, pieces=p.pieces))
         if p.rejected_pieces:
             parts.append(ts["say_rejected"].format(pieces=p.rejected_pieces))
-    parts.append(ts["say_is_correct"])
+    if ask:
+        parts.append(ts["say_is_correct"])
     return " ".join(parts)
 
 
