@@ -234,7 +234,7 @@ STRINGS: dict[str, str] = {
     "pramaan_pieces": "Piece",
     "pramaan_note": (
         "Kaarigar Hisaab mein kaarigar ne khud likha. Har entry usi samay manzoor ki "
-        "gayi; kul app ne gina hai. Seth ne jaancha nahi hai."
+        "gayi; kul app ne gina hai. Seth ne jaancha nahi hai, upar likhi manzoori ke siva."
     ),
     "pramaan_verify": "Is pramaan ko online jaanchein",
     "pramaan_download": "Aamdani pramaan (PDF)",
@@ -258,4 +258,56 @@ STRINGS: dict[str, str] = {
     "org_privacy": "Kisi kaarigar ka naam nahi. Sirf baantne wali kaarigar gini jaati hain.",
     "offline_saved": "Net nahi hai. Baat phone par save hai; net aane par bhejiye.",
     "offline_waiting": "{n} baaki · Bhejo",
+    # Phase 8: Digital Parchi link, replies, UPI claims
+    "link_message": (
+        'Namaste {contractor},\n{worker} ka hisaab. {summary}\nDekhiye aur "Haan, '
+        'theek hai" dabaiye: {link}'
+    ),
+    "share_link_help": (
+        "Link kisi bhi phone par khulta hai, app nahi chahiye. Woh maan sakte "
+        "hain ya fark bata sakte hain."
+    ),
+    "full_text_toggle": "Poora hisaab text mein",
+    "p_title": "{worker} ka hisaab",
+    "p_with": "{contractor} ke saath · {date} ko bheja",
+    "p_lang": "Bhasha",
+    "p_work": "Kaam",
+    "p_payments": "Mile",
+    "p_agree": "Haan, theek hai",
+    "p_dispute": "Fark hai",
+    "p_dispute_help": "Kya alag hai?",
+    "p_reason_pieces": "Piece kam hain",
+    "p_reason_rate": "Bhaav alag hai",
+    "p_reason_payment": "Payment nahi gina",
+    "p_reason_reject": "Reject galat",
+    "p_note_label": "Chhota note (zaroori nahi)",
+    "p_send": "Bhejo",
+    "p_agreed_done": "Aapne {date} ko yeh hisaab maana. Dhanyavaad.",
+    "p_disputed_done": "Aapka fark {worker} ko bhej diya. Dhanyavaad.",
+    "p_pay_upi": "UPI se {amount} bhejo",
+    "p_scan": "Ya kisi bhi UPI app se yeh QR scan karo",
+    "p_paid": "Maine bhej diya",
+    "p_utr_label": "UTR / reference number (zaroori nahi)",
+    "p_claim_done": "Dhanyavaad. Paise milne par {worker} pakka karengi.",
+    "p_gone_title": "Yeh link ab nahi khulta",
+    "p_gone": "Shayad purana ho gaya. Naya link maangiye.",
+    "p_private": "{worker} ne sirf aapke saath share kiya. Login nahi chahiye.",
+    "say_parchi": (
+        "{contractor} ke saath {worker} ka hisaab. Kaam {earned}, mile {paid}, baaki {due}."
+    ),
+    "reply_agreed": "{contractor} ne hisaab maana ✓",
+    "reply_disputed": "{contractor} ne fark bataya: {reasons}",
+    "replies_title": "Jawab",
+    "badge_verified": "Maana ✓",
+    "badge_changed": "Maanne ke baad badla",
+    "claims_title": "Payment check karo",
+    "claim_text": "{contractor}: {amount} bheja{utr}. Mila?",
+    "claim_utr": " (UTR {utr})",
+    "claim_yes": "Haan, mila",
+    "claim_no": "Nahi mila",
+    "upi_hint": "UPI ID dene se seth link se seedha paise bhej sakte hain.",
+    "pramaan_ack_title": "Contractor ki manzoori",
+    "pramaan_ack": (
+        "{contractor}: {total} mein se {acknowledged} contractor ne {date} ko link se maana."
+    ),
 }

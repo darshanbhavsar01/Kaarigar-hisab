@@ -1,7 +1,6 @@
 """Read-only screens: Home, Contractors, Contractor detail, Earnings, Settings."""
 
 import datetime as dt
-import re
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
@@ -11,7 +10,7 @@ from app.db import DbSession
 from app.i18n import LANGUAGES, get_strings
 from app.models import Worker
 from app.seed import reset_demo
-from app.services import dictionary, ledger_view
+from app.services import dictionary, ledger_view, sharing, trust_view, upi
 from app.services.earnings import earnings_view
 from app.web import current_worker, forget_worker, remember_worker, render
 
@@ -28,9 +27,12 @@ def _wid(worker: Worker) -> int:
 def home(request: Request, worker: CurrentWorker, session: DbSession) -> HTMLResponse:
     t = get_strings(worker.language)
     view = ledger_view.home_view(session, _wid(worker), worker.name, t)
-    return render(
-        request, "pages/home.html", worker.language, nav="home", view=view, today=dt.date.today()
-    )
+    trust = trust_view.home_trust(session, _wid(worker), t)
+    response = render(request, "pages/home.html", worker.language, nav="home", view=view,
+                      trust=trust, today=dt.date.today())  # fmt: skip
+    # The reply toast shows once; the reply stays in the list below.
+    sharing.mark_replies_seen(session, trust.unseen)
+    return response
 
 
 @router.get("/contractors", response_class=HTMLResponse)
@@ -54,11 +56,14 @@ def contractor_detail(
 ) -> HTMLResponse:
     t = get_strings(worker.language)
     detail = ledger_view.contractor_detail(session, _wid(worker), contractor_id, t)
-    if detail is None:
-        raise HTTPException(status_code=404)
-    return render(
-        request, "pages/contractor_detail.html", worker.language, nav="contractors", d=detail
+    ledger = next(
+        (x for x in ledger_view.load_ledgers(session, _wid(worker)) if x.id == contractor_id), None
     )
+    if detail is None or ledger is None:
+        raise HTTPException(status_code=404)
+    trust = trust_view.contractor_trust(session, _wid(worker), ledger, t)
+    return render(request, "pages/contractor_detail.html", worker.language, nav="contractors",
+                  d=detail, trust=trust)  # fmt: skip
 
 
 @router.get("/earnings", response_class=HTMLResponse)
@@ -130,15 +135,12 @@ def reset_demo_data(worker: CurrentWorker, session: DbSession) -> RedirectRespon
     return response
 
 
-UPI_PATTERN = re.compile(r"^[A-Za-z0-9._-]{2,64}@[A-Za-z]{2,32}$")
-
-
 @router.post("/settings/upi")
 def set_upi(
     worker: CurrentWorker, session: DbSession, upi_id: Annotated[str, Form()] = ""
 ) -> RedirectResponse:
     value = upi_id.strip()
-    if value and not UPI_PATTERN.match(value):
+    if value and not upi.valid_vpa(value):
         return RedirectResponse("/settings?upi=invalid", status_code=303)
     worker.upi_id = value or None
     session.add(worker)

@@ -14,8 +14,10 @@ from app.models import (
     Batch,
     Contractor,
     Payment,
+    PaymentClaim,
     Rejection,
     ReturnEntry,
+    ShareLink,
     VoiceLog,
     WorkDay,
     Worker,
@@ -144,6 +146,9 @@ def reset_demo(session: Session, today: dt.date | None = None) -> Worker:
         batch_ids = list(
             session.exec(select(Batch.id).where(col(Batch.contractor_id).in_(contractor_ids)))
         )
+        link_ids = list(session.exec(select(ShareLink.id).where(ShareLink.worker_id == worker.id)))
+        session.exec(delete(PaymentClaim).where(col(PaymentClaim.share_link_id).in_(link_ids)))
+        session.exec(delete(ShareLink).where(col(ShareLink.id).in_(link_ids)))
         session.exec(delete(ReturnEntry).where(col(ReturnEntry.batch_id).in_(batch_ids)))
         session.exec(delete(Rejection).where(col(Rejection.batch_id).in_(batch_ids)))
         session.exec(delete(Batch).where(col(Batch.id).in_(batch_ids)))

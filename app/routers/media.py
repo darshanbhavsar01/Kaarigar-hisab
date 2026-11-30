@@ -10,7 +10,12 @@ from app.db import DbSession
 from app.i18n import LANGUAGES
 from app.models import Worker
 from app.services.ledger_view import load_ledgers
-from app.services.statements import build_private_note, build_statement, whatsapp_link
+from app.services.statements import (
+    build_link_message,
+    build_private_note,
+    build_statement,
+    whatsapp_link,
+)
 from app.web import current_worker, read_tts_key, render
 
 router = APIRouter()
@@ -48,9 +53,12 @@ def share(
         if private
         else build_statement(ledger, worker.name, statement_lang, worker.upi_id)
     )
+    # Preview only: the real link (and its id) is made when she taps Send.
+    preview_url = f"{request.base_url}p/…"
     return render(
         request, "pages/share.html", worker.language, nav="contractors",
         contractor=ledger.contractor, text=text, statement_lang=statement_lang,
         languages=LANGUAGES, private=private,
         link=whatsapp_link(text, None if private else ledger.contractor.phone),
+        link_text=build_link_message(ledger, worker.name, statement_lang, preview_url),
     )  # fmt: skip

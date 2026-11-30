@@ -118,3 +118,40 @@ class IncomeProof(SQLModel, table=True):
     total: Decimal = Field(sa_column=money_column())
     working_days: int
     created_at: dt.datetime = Field(default_factory=utcnow)
+
+
+class ShareLink(SQLModel, table=True):
+    """A Digital Parchi link she chose to send. It freezes the numbers she sent
+    (snapshot + SHA-256), so "agreed" always means agreed to exactly those numbers."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    public_id: str = Field(index=True, unique=True)
+    worker_id: int = Field(foreign_key="worker.id", index=True)
+    contractor_id: int = Field(foreign_key="contractor.id", index=True)
+    kind: str = "statement"  # "bill" arrives with karkhana mode
+    lang: str
+    snapshot_json: str
+    snapshot_hash: str
+    created_at: dt.datetime = Field(default_factory=utcnow)
+    expires_at: dt.datetime
+    revoked_at: dt.datetime | None = None
+    first_viewed_at: dt.datetime | None = None
+    response: str | None = None  # agreed | disputed
+    reasons_json: str | None = None
+    note: str | None = None
+    responded_at: dt.datetime | None = None
+    # When she saw the reply on Home, so the toast shows once.
+    response_seen_at: dt.datetime | None = None
+
+
+class PaymentClaim(SQLModel, table=True):
+    """The other side says "I paid". Never a Payment until she confirms receipt."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    share_link_id: int = Field(foreign_key="sharelink.id", index=True)
+    amount: Decimal = Field(sa_column=money_column())
+    utr: str | None = None
+    created_at: dt.datetime = Field(default_factory=utcnow)
+    status: str = "open"  # open | confirmed | dismissed
+    # The VoiceLog her confirm sheet was opened with; confirming it settles the claim.
+    voice_log_id: int | None = Field(default=None, foreign_key="voicelog.id")

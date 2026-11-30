@@ -22,6 +22,7 @@ app/
   ledger/
     engine.py             # pure functions: pending, earned, due, rejection_rate
     alerts.py             # rate_cut, unreturned_rejection, fair_wage
+    verify.py             # which batches a contractor agreed to (verified / changed)
   ai/
     providers.py          # Gemini and Groq clients -> JSON text; quota vs other errors
     llm.py                # failover chain: keys x models, cooldown on 429, total budget
@@ -43,10 +44,17 @@ app/
     organiser.py          # anonymised, k>=3 cluster view for organisers
     dictionary.py         # Wispr Flow dictionary CSV export
     events.py             # apply confirmed ParsedEvent to DB (batch matching FIFO)
-    statements.py         # WhatsApp text builder (polite templates)
+    statements.py         # WhatsApp text builder (polite templates, short link message)
+    snapshot.py           # frozen numbers of a shared parchi + SHA-256 hash
+    sharing.py            # Digital Parchi links: create, view, respond once, UPI claims
+    parchi_page.py        # view model for the public /p/{id} page
+    trust_view.py         # her side: replies, claim chips, badges, Pramaan acknowledgement
+    upi.py                # upi://pay URI + QR (segno), amount only from the ledger due
+    ratelimit.py          # in-memory limit for the public forms
   i18n/{en,hi,gu,hinglish}.py  # all UI strings + month names; numbers.py formats ₹ and %
   routers/                # onboarding, pages (home, contractors, earnings, settings,
-                          #   dictionary CSV), compose, media (tts, share), pin (unlock)
+                          #   dictionary CSV), compose, media (tts, share), pin (unlock),
+                          #   parchi_link (public /p pages), trust (send link, claims)
   templates/
     base.html
     pages/                # full pages
@@ -67,7 +75,7 @@ README.md
 ## Data model (SQLModel)
 | Table | Fields |
 | --- | --- |
-| Worker | id, name, phone?, language (gu/hi/hinglish), pin_hash? (PBKDF2), upi_id?, is_demo, area?, share_with_organiser, is_sample, created_at |
+| Worker | id, name, phone?, language (gu/hi/hinglish/en), pin_hash? (PBKDF2), upi_id?, is_demo, area?, share_with_organiser, is_sample, created_at |
 | Contractor | id, worker_id, name, phone?, created_at |
 | Batch | id, contractor_id, item, pieces_in, rate_per_piece (Decimal), date, status (open/closed) |
 | ReturnEntry | id, batch_id, pieces_returned, date |
@@ -76,6 +84,8 @@ README.md
 | WorkDay | id, worker_id, date (for fair-wage denominator; auto-marked on any event) |
 | VoiceLog | id, worker_id, raw_text, parsed_json, event_type, confirmed (bool), created_at |
 | IncomeProof | id, worker_id, code, start, end, total, working_days, created_at |
+| ShareLink | id, public_id (random, unique), worker_id, contractor_id, kind, lang, snapshot_json, snapshot_hash, created_at, expires_at (30 days), revoked_at?, first_viewed_at?, response? (agreed/disputed), reasons_json?, note?, responded_at?, response_seen_at? |
+| PaymentClaim | id, share_link_id, amount, utr?, created_at, status (open/confirmed/dismissed), voice_log_id? |
 
 Money columns use a `DecimalText` type (stored as exact text) so SQLite never rounds
 through float. Batch `status` is not stored: open/closed is computed from pending pieces.
@@ -131,8 +141,15 @@ always validated by the same Pydantic schema, whichever provider answered.
    (re-checks every guard; a double tap cannot save twice) -> `HX-Redirect` to the same
    page with `?saved=1`, which shows the toast and fresh numbers.
 4. `GET /tts?key=...` (signed text + language) -> cached WAV.
-5. `GET /contractors/{id}` -> detail; `GET /share/{contractor_id}` -> statement preview +
-   `wa.me` link.
+5. `GET /contractors/{id}` -> detail with agreed / changed badges per batch;
+   `GET /share/{contractor_id}` -> preview of the short link message (and the full text
+   as a toggle); `POST /share/{contractor_id}/send` creates the `ShareLink` (the only
+   place one is made) and redirects to `wa.me`.
+6. Public, no login: `GET /p/{public_id}` shows the frozen snapshot, Suno, agree /
+   dispute and (with her UPI ID and money due) a UPI link + QR. `POST /p/{id}/respond`
+   records one answer; `POST /p/{id}/paid` opens a `PaymentClaim`. Both are rate limited.
+7. `POST /claims/{id}/review` opens the normal payment confirm sheet for a claim; her
+   confirm saves the Payment and settles the claim. `POST /claims/{id}/dismiss`.
 
 ## Testing
 - Ledger and alerts: pure unit tests, table-driven, including the seed ₹640 case,

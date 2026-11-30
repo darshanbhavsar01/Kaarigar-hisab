@@ -10,7 +10,7 @@ from sqlmodel import Session
 
 from app.config import get_settings
 from app.db import get_engine, init_db
-from app.routers import compose, media, onboarding, pages, phase7, pin
+from app.routers import compose, media, onboarding, pages, parchi_link, phase7, pin, trust
 from app.seed import seed_demo, seed_samples
 from app.web import (
     APP_DIR,
@@ -82,6 +82,8 @@ def create_app() -> FastAPI:
     app.include_router(media.router)
     app.include_router(pin.router)
     app.include_router(phase7.router)
+    app.include_router(parchi_link.router)
+    app.include_router(trust.router)
     app.include_router(pages.router)
     return app
 

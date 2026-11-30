@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% from "partials/ui.html" import icon, suno %}
+{% block title %}{{ t.p_title.format(worker=p.snap.worker) }} · {{ t.app_name }}{% endblock %}
+{% block head %}<meta name="robots" content="noindex, nofollow"><meta name="referrer" content="no-referrer">{% endblock %}
+{% block content %}
+{# Public Digital Parchi: the frozen numbers she sent. No login; nothing here can change
+   her ledger except "Haan, theek hai" / "Fark hai" and an "I paid" claim she confirms. #}
+<header class="pt-8">
+  <p class="text-label font-medium text-brand">{{ t.app_name }}</p>
+  <h1 class="mt-1 text-h1 font-semibold">{{ t.p_title.format(worker=p.snap.worker) }}</h1>
+  <p class="text-label text-text-muted">{{ t.p_with.format(contractor=p.snap.contractor, date=p.sent_on | fdate(lang)) }}</p>
+</header>
+
+<nav class="mt-4 grid grid-cols-4 gap-2" aria-label="{{ t.p_lang }}">
+  {% for code, native in languages %}
+  <a href="?lang={{ code }}" {% if code == lang %}aria-current="true"{% endif %}
+     class="flex min-h-12 items-center justify-center rounded-btn border text-label font-semibold {{ 'border-brand bg-brand-soft text-brand' if code == lang else 'border-border bg-surface' }}">
+    <span lang="{{ 'hi-Latn' if code == 'hinglish' else code }}">{{ native }}</span>
+  </a>
+  {% endfor %}
+</nav>
+
+<section class="mt-4 rounded-card border border-border bg-surface p-5" aria-labelledby="due-label">
+  <div class="flex items-start justify-between gap-3">
+    <div>
+      <p id="due-label" class="text-label font-medium text-text-muted">{{ t.due }}</p>
+      <p class="num mt-1 text-display">{{ p.due | inr }}</p>
+    </div>
+    {{ suno(p.speech, t) }}
+  </div>
+  <dl class="mt-4 grid grid-cols-2 gap-3 border-t border-border pt-4">
+    <div><dt class="text-caption text-text-muted">{{ t.earned }}</dt><dd class="num text-h2 font-semibold">{{ p.snap.earned | inr }}</dd></div>
+    <div><dt class="text-caption text-text-muted">{{ t.paid }}</dt><dd class="num text-h2 font-semibold">{{ p.snap.paid | inr }}</dd></div>
+  </dl>
+</section>
+
+<section class="mt-5" aria-labelledby="work-title">
+  <h2 id="work-title" class="text-h2 font-semibold">{{ t.p_work }}</h2>
+  <ul class="mt-3 space-y-3">
+    {% for b in p.snap.batches %}
+    <li class="rounded-card border border-border bg-surface p-4">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h3 class="text-body font-semibold">{{ b.item }}</h3>
+          <p class="text-caption text-text-muted">{{ b.date | fdate(lang) }} · <span class="num">{{ b.rate | inr(always_paise=True) }}</span> {{ t.per_piece }}</p>
+        </div>
+        <span class="num text-body font-semibold">{{ b.earned | inr }}</span>
+      </div>
+      <dl class="mt-2 grid grid-cols-4 gap-2 text-caption">
+        <div><dt class="text-text-muted">{{ t.label_in }}</dt><dd class="num text-label font-semibold">{{ b.pieces_in }}</dd></div>
+        <div><dt class="text-text-muted">{{ t.label_returned }}</dt><dd class="num text-label font-semibold">{{ b.returned }}</dd></div>
+        <div><dt class="text-text-muted">{{ t.label_rejected }}</dt><dd class="num text-label font-semibold">{{ b.rejected }}</dd></div>
+        <div><dt class="text-text-muted">{{ t.label_pending }}</dt><dd class="num text-label font-semibold">{{ b.pending }}</dd></div>
+      </dl>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+
+{% if p.snap.payments %}
+<section class="mt-5" aria-labelledby="paid-title">
+  <h2 id="paid-title" class="text-h2 font-semibold">{{ t.p_payments }}</h2>
+  <ul class="mt-3 divide-y divide-border rounded-card border border-border bg-surface">
+    {% for pay in p.snap.payments %}
+    <li class="flex min-h-12 items-center justify-between gap-3 px-4 py-2">
+      <span class="text-body">{{ pay.date | fdate(lang) }}</span>
+      <span class="num text-body font-semibold">{{ pay.amount | inr }}{% if pay.deduction > 0 %} <span class="text-caption font-normal text-text-muted">{{ t.stmt_deduction.format(amount=pay.deduction | inr) }}</span>{% endif %}</span>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+<section class="mt-6" aria-live="polite">
+  {% if p.response == "agreed" %}
+  <p role="status" class="flex items-start gap-3 rounded-card bg-success-soft p-4 text-body">
+    <span class="text-success">{{ icon("check") }}</span>{{ t.p_agreed_done.format(date=p.responded_on | fdate(lang)) }}
+  </p>
+  {% elif p.response == "disputed" %}
+  <p role="status" class="flex items-start gap-3 rounded-card bg-warning-soft p-4 text-body">
+    <span class="text-warning">{{ icon("circle-alert") }}</span>{{ t.p_disputed_done.format(worker=p.snap.worker) }}
+  </p>
+  {% else %}
+  <form method="post" action="/p/{{ public_id }}/respond">
+    <input type="hidden" name="lang" value="{{ lang }}">
+    <button type="submit" name="answer" value="agreed"
+            class="inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-btn bg-brand text-h2 font-semibold text-white">
+      {{ icon("check") }}{{ t.p_agree }}
+    </button>
+  </form>
+  {# <details> opens the reason chips without any script. #}
+  <details class="mt-3 rounded-card border border-border bg-surface">
+    <summary class="flex min-h-14 cursor-pointer items-center justify-center text-body font-semibold">{{ t.p_dispute }}</summary>
+    <form method="post" action="/p/{{ public_id }}/respond" class="px-4 pb-4">
+      <input type="hidden" name="lang" value="{{ lang }}">
+      <fieldset>
+        <legend class="text-label text-text-muted">{{ t.p_dispute_help }}</legend>
+        <div class="mt-2 flex flex-wrap gap-2">
+          {% for r in reasons %}
+          <label class="cursor-pointer">
+            <input type="checkbox" name="reasons" value="{{ r }}" class="peer sr-only">
+            <span class="inline-flex min-h-12 items-center rounded-full border border-border px-4 text-label peer-checked:border-brand peer-checked:bg-brand-soft peer-checked:text-brand peer-focus-visible:outline-2 peer-focus-visible:outline-brand">{{ t["p_reason_" ~ r] }}</span>
+          </label>
+          {% endfor %}
+        </div>
+      </fieldset>
+      <label for="note" class="mt-3 block text-caption text-text-muted">{{ t.p_note_label }}</label>
+      <input id="note" name="note" maxlength="200" autocomplete="off"
+             class="mt-1 block min-h-12 w-full rounded-btn border border-border bg-bg px-3 text-body">
+      <button type="submit" name="answer" value="disputed"
+              class="mt-3 inline-flex min-h-12 w-full items-center justify-center rounded-btn border border-text text-label font-semibold">{{ t.p_send }}</button>
+    </form>
+  </details>
+  {% endif %}
+</section>
+
+{% if p.upi_uri %}
+<section class="mt-6 rounded-card border border-border bg-surface p-5">
+  {% if p.claim_open %}
+  <p role="status" class="text-body">{{ t.p_claim_done.format(worker=p.snap.worker) }}</p>
+  {% else %}
+  <a href="{{ p.upi_uri }}"
+     class="inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-btn bg-success text-h2 font-semibold text-white">
+    {{ icon("wallet") }}{{ t.p_pay_upi.format(amount=p.due_now | inr) }}
+  </a>
+  <p class="mt-4 text-center text-label text-text-muted">{{ t.p_scan }}</p>
+  {# QR stays black on white in any theme so every scanner reads it. #}
+  <div class="mx-auto mt-2 w-fit rounded-card bg-white p-2">{{ p.qr_svg | safe }}</div>
+  <form method="post" action="/p/{{ public_id }}/paid" class="mt-4">
+    <input type="hidden" name="lang" value="{{ lang }}">
+    <label for="utr" class="text-caption text-text-muted">{{ t.p_utr_label }}</label>
+    <input id="utr" name="utr" maxlength="30" inputmode="numeric" autocomplete="off"
+           class="mt-1 block min-h-12 w-full rounded-btn border border-border bg-bg px-3 text-body">
+    <button type="submit"
+            class="mt-3 inline-flex min-h-12 w-full items-center justify-center rounded-btn border border-text text-label font-semibold">{{ t.p_paid }}</button>
+  </form>
+  {% endif %}
+</section>
+{% endif %}
+
+<p class="mt-6 text-center text-caption text-text-muted">{{ t.p_private.format(worker=p.snap.worker) }}</p>
+{% endblock %}

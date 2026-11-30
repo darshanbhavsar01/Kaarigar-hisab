@@ -247,7 +247,7 @@ STRINGS: dict[str, str] = {
     "pramaan_note": (
         "Recorded by the worker in Kaarigar Hisaab. She confirmed each entry when it "
         "happened; totals are computed by the app, not typed in. Not verified by the "
-        "contractors."
+        "contractors, except any acknowledgement listed above."
     ),
     "pramaan_verify": "Check this proof online",
     "pramaan_download": "Income proof (PDF)",
@@ -271,4 +271,56 @@ STRINGS: dict[str, str] = {
     "org_privacy": "No worker is named. Only workers who chose to share are counted.",
     "offline_saved": "No internet. Saved on this phone; send it when the net is back.",
     "offline_waiting": "{n} waiting · Send",
+    # Phase 8: Digital Parchi link, replies, UPI claims
+    "link_message": (
+        "Namaste {contractor},\n{worker}'s account. {summary}\nPlease check it "
+        'and tap "Yes, correct": {link}'
+    ),
+    "share_link_help": (
+        "He opens the link on any phone, no app needed, and can agree or point out a difference."
+    ),
+    "full_text_toggle": "Full account as text",
+    "p_title": "{worker}'s account",
+    "p_with": "With {contractor} · sent {date}",
+    "p_lang": "Language",
+    "p_work": "Work",
+    "p_payments": "Received",
+    "p_agree": "Yes, correct",
+    "p_dispute": "There is a difference",
+    "p_dispute_help": "What is different?",
+    "p_reason_pieces": "Pieces are less",
+    "p_reason_rate": "Rate is different",
+    "p_reason_payment": "Payment not counted",
+    "p_reason_reject": "Rejection is wrong",
+    "p_note_label": "Short note (optional)",
+    "p_send": "Send",
+    "p_agreed_done": "You agreed to this account on {date}. Thank you.",
+    "p_disputed_done": "Your difference was sent to {worker}. Thank you.",
+    "p_pay_upi": "Pay {amount} by UPI",
+    "p_scan": "Or scan this QR with any UPI app",
+    "p_paid": "I have paid",
+    "p_utr_label": "UTR / reference no. (optional)",
+    "p_claim_done": "Thank you. {worker} will confirm when the money arrives.",
+    "p_gone_title": "This link is not available",
+    "p_gone": "It may have expired. Please ask for a fresh link.",
+    "p_private": "Shared with you by {worker}. No login needed.",
+    "say_parchi": (
+        "{worker}'s account with {contractor}. Work {earned}, received {paid}, balance {due}."
+    ),
+    "reply_agreed": "{contractor} agreed to the account ✓",
+    "reply_disputed": "{contractor} pointed out a difference: {reasons}",
+    "replies_title": "Replies",
+    "badge_verified": "Agreed ✓",
+    "badge_changed": "Changed since agreed",
+    "claims_title": "Payments to check",
+    "claim_text": "{contractor}: sent {amount}{utr}. Received?",
+    "claim_utr": " (UTR {utr})",
+    "claim_yes": "Yes, received",
+    "claim_no": "Not received",
+    "upi_hint": "With your UPI ID, the contractor can pay you straight from the link.",
+    "pramaan_ack_title": "Contractor acknowledgement",
+    "pramaan_ack": (
+        "{contractor}: {acknowledged} of {total} earned was acknowledged by the "
+        "contractor via a shared link on {date}."
+    ),
 }

@@ -1,0 +1,53 @@
+"""View model for the public Digital Parchi page (/p/{id}) the contractor opens."""
+
+import datetime as dt
+import json
+from dataclasses import dataclass
+from decimal import Decimal
+
+from sqlmodel import Session
+
+from app.i18n import Strings, speech_strings
+from app.models import ShareLink, Worker
+from app.services import sharing, speech, upi
+from app.services.snapshot import SnapView, snapshot_view
+
+
+@dataclass(frozen=True)
+class PublicParchi:
+    snap: SnapView
+    due: Decimal  # never below zero; an advance shows as nothing due
+    sent_on: dt.date
+    response: str | None
+    responded_on: dt.date | None
+    due_now: Decimal
+    upi_uri: str | None
+    qr_svg: str | None
+    claim_open: bool
+    speech: str
+
+
+def _upi(worker: Worker | None, link: ShareLink, due: Decimal, contractor: str) -> str | None:
+    if worker is None or not worker.upi_id or due <= 0 or not upi.valid_vpa(worker.upi_id):
+        return None
+    note = f"Kaarigar Hisaab {contractor}"
+    return upi.upi_uri(worker.upi_id, worker.name, due, note, link.public_id)
+
+
+def public_parchi(session: Session, link: ShareLink, t: Strings) -> PublicParchi:
+    snap = snapshot_view(json.loads(link.snapshot_json))
+    due_now = sharing.current_due(session, link)
+    uri = _upi(session.get(Worker, link.worker_id), link, due_now, snap.contractor)
+    due = max(snap.due, Decimal(0))
+    ts = speech_strings(t)
+    said = ts["say_parchi"].format(
+        worker=snap.worker, contractor=snap.contractor, earned=speech.money(snap.earned, ts),
+        paid=speech.money(snap.paid, ts), due=speech.money(due, ts),
+    )  # fmt: skip
+    responded = sharing.aware(link.responded_at).date() if link.responded_at else None
+    return PublicParchi(
+        snap=snap, due=due, sent_on=sharing.aware(link.created_at).date(), response=link.response,
+        responded_on=responded, due_now=due_now, upi_uri=uri,
+        qr_svg=upi.qr_svg(uri) if uri else None,
+        claim_open=sharing.open_claim(session, link) is not None, speech=said,
+    )  # fmt: skip

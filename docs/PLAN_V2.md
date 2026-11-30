@@ -13,7 +13,7 @@ redeploy. If time runs out, we stop at the last finished phase.
 | --- | --- | --- | --- |
 | 8.0 | Round 2 submission checklist (public repo, docker-compose, no-key start, video, deck) | 30 Nov | Code done (compose, no-key notices, arm64); repo public, video, deck pending |
 | 8.1 | English as a full product language (gu, hi, hinglish, **en**) | 1 Dec | Done |
-| 8 | Trust loop: live Digital Parchi `/p/{id}`, agree / dispute, UPI link + QR | 1-3 Dec | |
+| 8 | Trust loop: live Digital Parchi `/p/{id}`, agree / dispute, UPI link + QR | 1-3 Dec | Done (not yet redeployed; UPI apps untested) |
 | 9 | Voice reliability: Wispr Flow first, Gemini (AI Studio / Vertex AI) for audio fallback | 3-5 Dec | |
 | 10 | Multi-action voice dump + spoken dates ("kal", "10 Dec") | 5-7 Dec | |
 | 11 | Karkhana mode: karigars, buyers, orders, margin, delivery risk, bill PDF | 7-9 Dec | |

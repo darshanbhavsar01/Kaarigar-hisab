@@ -16,7 +16,7 @@ from app.i18n import get_strings
 from app.ledger.engine import LedgerError
 from app.models import VoiceLog, Worker
 from app.schemas import ParsedEvent
-from app.services import compose, queries, tokens
+from app.services import compose, queries, sharing, tokens
 from app.services.confirm_view import build_confirm
 from app.services.events import AlreadySaved, apply
 from app.services.ledger_view import ContractorLedger, load_ledgers
@@ -127,6 +127,7 @@ def confirm(
         return _notice(request, worker, "err_expired", "warning")
     try:
         apply(session, _wid(worker), pending, deduction_agreed == "yes", dt.date.today())
+        sharing.settle_claim_for_log(session, pending.log_id)
     except AlreadySaved:
         pass  # a double tap: the first one already saved it
     except LedgerError:

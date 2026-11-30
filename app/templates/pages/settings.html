@@ -9,7 +9,7 @@
 <form method="post" action="/settings/language" class="mt-6 rounded-card border border-border bg-surface p-5">
   <fieldset>
     <legend class="text-h2 font-semibold">{{ t.language_label }}</legend>
-    <div class="mt-3 grid grid-cols-3 gap-3">
+    <div class="mt-3 grid grid-cols-2 gap-3">
       {% for code, native in languages %}
       <label class="flex min-h-14 cursor-pointer items-center justify-center rounded-btn border px-2 text-body font-semibold has-[:checked]:border-brand has-[:checked]:bg-brand-soft has-[:checked]:text-brand border-border">
         <input type="radio" name="lang" value="{{ code }}" class="sr-only" {% if code == lang %}checked{% endif %}>
@@ -80,6 +80,7 @@
       <button type="submit" class="min-h-12 rounded-btn bg-brand px-4 text-label font-semibold text-white">{{ t.save }}</button>
     </div>
   </form>
+  {% if not worker.upi_id %}<p class="mt-2 text-label text-text-muted">{{ t.upi_hint }}</p>{% endif %}
 </section>
 
 <section class="mt-4 rounded-card border border-border bg-surface p-5" aria-labelledby="org-title">

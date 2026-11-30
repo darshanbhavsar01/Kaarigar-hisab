@@ -25,6 +25,13 @@
     <div><dt class="text-caption text-text-muted">{{ t.pending }}</dt><dd class="num text-h2 font-semibold">{{ d.summary.pending }}</dd></div>
     <div><dt class="text-caption text-text-muted">{{ t.rejection }}</dt><dd class="num text-h2 font-semibold">{{ d.summary.rejection_rate | pct }}</dd></div>
   </dl>
+  {% if trust.reply %}
+  <p class="mt-4 flex items-start gap-2 rounded-card {{ 'bg-success-soft' if trust.reply.agreed else 'bg-warning-soft' }} p-3 text-label">
+    <span class="{{ 'text-success' if trust.reply.agreed else 'text-warning' }}">{{ icon("check" if trust.reply.agreed else "circle-alert", "size-5") }}</span>
+    <span class="flex-1">{{ trust.reply.text }}</span>
+    <span class="text-caption text-text-muted">{{ trust.reply.date | fdate(lang) }}</span>
+  </p>
+  {% endif %}
   <a href="/share/{{ d.card.id }}"
      class="mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-btn bg-brand text-label font-semibold text-white">
     {{ icon("share-2", "size-5") }}{{ t.share_statement }}

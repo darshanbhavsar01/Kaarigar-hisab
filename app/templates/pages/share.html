@@ -9,7 +9,7 @@
 
 <fieldset class="mt-4">
   <legend class="text-label font-medium text-text-muted">{{ t.share_language }}</legend>
-  <div class="mt-2 grid grid-cols-3 gap-2">
+  <div class="mt-2 grid grid-cols-2 gap-2">
     {% for code, native in languages %}
     <a href="/share/{{ contractor.id }}?lang={{ code }}{% if private %}&to=organiser{% endif %}" {% if code == statement_lang %}aria-current="true"{% endif %}
        class="flex min-h-12 items-center justify-center rounded-btn border text-body font-semibold {{ 'border-brand bg-brand-soft text-brand' if code == statement_lang else 'border-border bg-surface' }}">
@@ -19,16 +19,41 @@
   </div>
 </fieldset>
 
+{% macro bubble(body) -%}
 {# WhatsApp-style bubble: exactly the text that will be sent. #}
 <div class="mt-5 rounded-card bg-wa-chat p-4">
   <div class="ml-auto max-w-[95%] rounded-[12px] rounded-tr-none bg-wa-bubble p-3 shadow-sm">
-    <p class="whitespace-pre-line break-words text-body" lang="{{ 'hi-Latn' if statement_lang == 'hinglish' else statement_lang }}">{{ text }}</p>
+    <p class="whitespace-pre-line break-words text-body" lang="{{ 'hi-Latn' if statement_lang == 'hinglish' else statement_lang }}">{{ body }}</p>
   </div>
 </div>
+{%- endmacro %}
 
+{% if private %}
+{{ bubble(text) }}
 <a href="{{ link }}" target="_blank" rel="noopener"
    class="mt-5 inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-btn bg-brand text-h2 font-semibold text-white">
   {{ icon("send") }}{{ t.send_whatsapp }}
 </a>
 <p class="mt-3 text-center text-label text-text-muted">{{ t.share_private_note }}</p>
+{% else %}
+{{ bubble(link_text) }}
+{# The public link is created only now, when she taps Send; the server then opens WhatsApp. #}
+<form method="post" action="/share/{{ contractor.id }}/send" target="_blank" class="mt-5">
+  <input type="hidden" name="lang" value="{{ statement_lang }}">
+  <button type="submit"
+          class="inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-btn bg-brand text-h2 font-semibold text-white">
+    {{ icon("send") }}{{ t.send_whatsapp }}
+  </button>
+</form>
+<p class="mt-3 text-center text-label text-text-muted">{{ t.share_link_help }}</p>
+
+<details class="mt-5 rounded-card border border-border bg-surface px-4">
+  <summary class="flex min-h-14 cursor-pointer items-center text-body font-medium">{{ t.full_text_toggle }}</summary>
+  {{ bubble(text) }}
+  <a href="{{ link }}" target="_blank" rel="noopener"
+     class="my-4 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-btn border border-border text-label font-semibold">
+    {{ icon("send", "size-5") }}{{ t.send_whatsapp }}
+  </a>
+</details>
+{% endif %}
 {% endblock %}

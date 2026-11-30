@@ -19,6 +19,7 @@ from app.ledger import engine as le
 from app.models import IncomeProof, Worker
 from app.services.earnings import earnings_view
 from app.services.ledger_view import load_ledgers
+from app.services.trust_view import acknowledgements
 
 FONTS = Path(__file__).resolve().parent.parent / "assets" / "fonts"
 DAYS = 30
@@ -97,6 +98,7 @@ def render(session: Session, worker: Worker, proof: IncomeProof, verify_url: str
     _header(pdf, worker, proof, lang)
     _totals(pdf, proof, lines, lang)
     _table(pdf, lines, lang)
+    _acknowledged(pdf, session, worker.id, lang)
     _footer(pdf, t, lang, verify_url)
     return bytes(pdf.output())
 
@@ -154,6 +156,24 @@ def _table(pdf: FPDF, lines: list[ContractorLine], lang: str) -> None:
                 [x.name, x.items, str(x.pieces), format_inr(x.earned), format_inr(x.received)]
             )
     pdf.ln(6)
+
+
+def _acknowledged(pdf: FPDF, session: Session, worker_id: int, lang: str) -> None:
+    """Honest wording: a contractor agreed through a shared link, not an identity check."""
+    acks = acknowledgements(session, worker_id)
+    if not acks:
+        return
+    pdf.ln(4)
+    pdf.set_font("Noto", "B", 11)
+    pdf.cell(0, 7, label("pramaan_ack_title", lang), new_x="LMARGIN", new_y="NEXT")
+    pdf.set_font("Noto", "", 10)
+    en = get_strings("en")
+    for a in acks:
+        text = en["pramaan_ack"].format(
+            contractor=a.contractor, acknowledged=format_inr(a.acknowledged),
+            total=format_inr(a.earned), date=f"{format_date(a.agreed_on, 'en')} {a.agreed_on.year}",
+        )  # fmt: skip
+        pdf.multi_cell(0, 6, text, new_x="LMARGIN", new_y="NEXT")
 
 
 def _footer(pdf: FPDF, t: Strings, lang: str, verify_url: str) -> None:

@@ -4,6 +4,12 @@
     <div>
       <h3 class="text-body font-semibold">{{ b.item }}</h3>
       <p class="text-caption text-text-muted">{{ b.date | fdate(lang) }} · <span class="num">{{ b.rate | inr(always_paise=True) }}</span> {{ t.per_piece }}</p>
+      {% set badge = trust.badges.get(b.id) if trust else None %}
+      {% if badge == "verified" %}
+      <span class="mt-1 inline-flex rounded-full bg-success-soft px-2 py-0.5 text-caption font-medium text-success">{{ t.badge_verified }}</span>
+      {% elif badge == "changed_since_agreed" %}
+      <span class="mt-1 inline-flex rounded-full bg-warning-soft px-2 py-0.5 text-caption font-medium text-warning">{{ t.badge_changed }}</span>
+      {% endif %}
     </div>
     <div class="flex items-center gap-2">
       {% if b.alert_severity %}

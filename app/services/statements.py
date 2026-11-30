@@ -46,6 +46,16 @@ def build_statement(
     return "\n".join(lines)
 
 
+def build_link_message(ledger: ContractorLedger, worker_name: str, lang: str, url: str) -> str:
+    """Short WhatsApp text for a Digital Parchi link: the balance and where to agree."""
+    t = get_strings(lang)
+    s = le.summarize(ledger.batch_inputs(), ledger.payment_inputs())
+    summary = t["stmt_due"].format(amount=format_inr(s.due)) if s.due > 0 else t["stmt_settled"]
+    return t["link_message"].format(
+        contractor=ledger.contractor.name, worker=worker_name, summary=summary, link=url
+    )
+
+
 def build_private_note(ledger: ContractorLedger, worker_name: str, lang: str) -> str:
     """For her organiser only: the same totals plus what the polite statement leaves out
     (rejection share, rate cuts, kept material, deductions she did not agree to)."""
