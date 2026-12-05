@@ -11,6 +11,7 @@ from sqlmodel import Session
 from app.config import get_settings
 from app.db import get_engine, init_db
 from app.routers import (
+    admin,
     auth,
     compose,
     karkhana,
@@ -97,6 +98,7 @@ def create_app() -> FastAPI:
         return {"status": "ok"}
 
     app.include_router(auth.router)
+    app.include_router(admin.router)
     app.include_router(onboarding.router)
     app.include_router(compose.router)
     app.include_router(media.router)

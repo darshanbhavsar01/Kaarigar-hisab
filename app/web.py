@@ -1,5 +1,6 @@
 """Templates, display filters and the signed "who is using the app" cookie."""
 
+import datetime as dt
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -29,6 +30,17 @@ def _pct(ratio: Decimal | None) -> str:
 
 
 templates.env.filters["pct"] = _pct
+
+# India has one time zone and no daylight saving, so a fixed offset is exact.
+IST = dt.timezone(dt.timedelta(hours=5, minutes=30), "IST")
+
+
+def _ist(moment: dt.datetime | None) -> str:
+    """Admin screens: "06 Dec 2026, 14:05" in Indian time."""
+    return "" if moment is None else moment.astimezone(IST).strftime("%d %b %Y, %H:%M")
+
+
+templates.env.filters["ist"] = _ist
 
 
 def tts_key(text: str, lang: str) -> str:

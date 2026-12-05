@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}{{ t.admin_title }} · {{ t.app_name }}{% endblock %}
+{% block main_width %}max-w-6xl{% endblock %}
+{% block content %}
+{% include "admin/_header.html" %}
+
+<section class="mt-6" aria-labelledby="overview-title">
+  <h2 id="overview-title" class="text-h2 font-semibold">{{ t.admin_overview }}</h2>
+  <dl class="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4">
+    {% for label, value in [
+      (t.admin_role_worker, overview.roles.get("worker", 0)),
+      (t.admin_role_contractor, overview.roles.get("contractor", 0)),
+      (t.admin_role_unfinished, overview.roles.get("", 0)),
+      (t.admin_role_admin, overview.roles.get("admin", 0)),
+      (t.admin_mode_karigar, overview.modes.get("karigar", 0)),
+      (t.admin_mode_karkhana, overview.modes.get("karkhana", 0)),
+      (t.admin_new_7d, overview.new_7d),
+      (t.admin_active_7d, overview.active_7d),
+      (t.admin_suspended, overview.suspended),
+      (t.admin_otp_verified, overview.otp_today.get("verified", 0)),
+      (t.admin_otp_sent, overview.otp_today.get("sent", 0)),
+      (t.admin_otp_failed, overview.otp_today.get("failed", 0) + overview.otp_today.get("locked", 0)),
+    ] %}
+    <div class="rounded-card border border-border bg-surface p-4">
+      <dt class="text-caption text-text-muted">{{ label }}</dt>
+      <dd class="num text-h1 font-semibold">{{ value }}</dd>
+    </div>
+    {% endfor %}
+  </dl>
+  <p class="mt-2 text-caption text-text-muted">{{ t.admin_otp_note }}</p>
+</section>
+
+<section class="mt-8" aria-labelledby="accounts-title">
+  <div class="flex flex-wrap items-end justify-between gap-3">
+    <h2 id="accounts-title" class="text-h2 font-semibold">{{ t.admin_accounts }}</h2>
+    <form method="get" action="/admin" role="search" class="flex gap-2">
+      <label for="q" class="sr-only">{{ t.admin_search }}</label>
+      <input id="q" name="q" value="{{ q }}" placeholder="{{ t.admin_search }}"
+             class="min-h-12 w-64 rounded-btn border border-border bg-surface px-3 text-body focus:border-brand focus:outline-none">
+      <button type="submit" class="min-h-12 rounded-btn bg-brand px-4 text-label font-semibold text-white">{{ t.admin_search_button }}</button>
+    </form>
+  </div>
+  {% if rows %}
+  <div class="mt-3 overflow-x-auto rounded-card border border-border bg-surface">
+    <table class="w-full text-left text-label">
+      <thead class="border-b border-border text-caption text-text-muted">
+        <tr>
+          {% for h in [t.admin_col_phone, t.admin_col_name, t.admin_col_role, t.admin_col_status, t.admin_col_joined, t.admin_col_last_login, t.admin_col_contacts, t.admin_col_entries, t.admin_col_links] %}
+          <th scope="col" class="px-3 py-2 font-medium">{{ h }}</th>
+          {% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in rows %}
+        <tr class="border-b border-border last:border-0">
+          <td class="num whitespace-nowrap px-3 py-2"><a href="/admin/accounts/{{ r.id }}" class="font-medium text-brand underline-offset-4 hover:underline">{{ r.phone }}</a></td>
+          <td class="px-3 py-2">{{ r.name or "–" }}</td>
+          <td class="px-3 py-2">{{ t["admin_role_" ~ (r.role or "unfinished")] }}{% if r.mode %} · {{ r.mode }}{% endif %}</td>
+          <td class="px-3 py-2 {{ 'text-danger' if r.status == 'suspended' else '' }}">{{ t["admin_status_" ~ r.status] }}</td>
+          <td class="whitespace-nowrap px-3 py-2">{{ r.created_at | ist }}</td>
+          <td class="whitespace-nowrap px-3 py-2">{{ (r.last_login_at | ist) or t.admin_never }}</td>
+          <td class="num px-3 py-2">{{ r.contacts }}</td>
+          <td class="num px-3 py-2">{{ r.entries }}</td>
+          <td class="num px-3 py-2">{{ r.links }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="mt-3 rounded-card border border-border bg-surface p-5 text-body text-text-muted">{{ t.admin_no_accounts }}</p>
+  {% endif %}
+</section>
+{% endblock %}

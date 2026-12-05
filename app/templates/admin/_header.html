@@ -1,0 +1,14 @@
+<header class="flex flex-wrap items-center justify-between gap-3 pt-8">
+  <div>
+    <p class="text-label font-medium text-brand">{{ t.app_name }}</p>
+    <h1 class="text-h1 font-semibold">{{ t.admin_title }}</h1>
+  </div>
+  <nav class="flex flex-wrap items-center gap-2" aria-label="{{ t.admin_title }}">
+    <a href="/admin" class="inline-flex min-h-12 items-center rounded-btn px-3 text-label font-medium text-brand">{{ t.admin_accounts }}</a>
+    <a href="/admin/audit" class="inline-flex min-h-12 items-center rounded-btn px-3 text-label font-medium text-brand">{{ t.admin_audit }}</a>
+    <form method="post" action="/logout">
+      <button type="submit" class="min-h-12 rounded-btn border border-border bg-surface px-3 text-label font-medium">{{ t.logout }}</button>
+    </form>
+  </nav>
+</header>
+<p class="mt-2 text-caption text-text-muted">{{ t.admin_privacy }}</p>

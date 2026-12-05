@@ -12,7 +12,7 @@
   <script src="/static/js/alpine.min.js" defer></script>
 </head>
 <body class="bg-bg text-text font-sans antialiased">
-  <main class="mx-auto min-h-screen max-w-[480px] px-4 {% if nav %}{% block bottom_pad %}pb-28{% endblock %}{% else %}pb-10{% endif %}">
+  <main class="mx-auto min-h-screen {% block main_width %}max-w-[480px]{% endblock %} px-4 {% if nav %}{% block bottom_pad %}pb-28{% endblock %}{% else %}pb-10{% endif %}">
     {% block content %}{% endblock %}
   </main>
   {% block composer %}{% endblock %}
