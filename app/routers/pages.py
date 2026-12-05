@@ -14,6 +14,7 @@ from app.models import Worker, utcnow
 from app.seed import reset_demo
 from app.services import (
     brief,
+    contacts,
     dictionary,
     karkhana_view,
     ledger_view,
@@ -107,8 +108,9 @@ def _people(
 
 @router.get("/contractors/{contractor_id}", response_class=HTMLResponse)
 def contractor_detail(
-    request: Request, contractor_id: int, worker: CurrentWorker, session: DbSession
-) -> HTMLResponse:
+    request: Request, contractor_id: int, worker: CurrentWorker, session: DbSession,
+    phone: str = "",
+) -> HTMLResponse:  # fmt: skip
     t = get_strings(worker.language)
     detail = ledger_view.contractor_detail(session, _wid(worker), contractor_id, t)
     ledger = next(
@@ -116,17 +118,34 @@ def contractor_detail(
     )
     if detail is None or ledger is None:
         raise HTTPException(status_code=404)
+    phone_status = phone if phone in {"saved", "invalid"} else ""
     if ledger.kind == "buyer":
-        return _buyer(request, worker, session, ledger)
+        return _buyer(request, worker, session, ledger, phone_status)
     trust = trust_view.contractor_trust(session, _wid(worker), ledger, t)
     return render(request, "pages/contractor_detail.html", worker.language, nav="contractors",
                   d=detail, trust=trust, book=worker.mode,
-                  materials=karkhana_view.material_rows(ledger, t))  # fmt: skip
+                  materials=karkhana_view.material_rows(ledger, t),
+                  contact=ledger.contractor, phone_status=phone_status)  # fmt: skip
+
+
+@router.post("/contractors/{contractor_id}/phone")
+def set_contractor_phone(
+    contractor_id: int, worker: CurrentWorker, session: DbSession,
+    phone: Annotated[str, Form()] = "",
+) -> RedirectResponse:  # fmt: skip
+    ledger = next(
+        (x for x in ledger_view.load_ledgers(session, _wid(worker)) if x.id == contractor_id), None
+    )
+    if ledger is None:
+        raise HTTPException(status_code=404)
+    status = contacts.set_phone(session, ledger.contractor, phone)
+    return RedirectResponse(f"/contractors/{contractor_id}?phone={status}", status_code=303)
 
 
 def _buyer(
-    request: Request, worker: Worker, session: DbSession, ledger: ledger_view.ContractorLedger
-) -> HTMLResponse:
+    request: Request, worker: Worker, session: DbSession, ledger: ledger_view.ContractorLedger,
+    phone_status: str,
+) -> HTMLResponse:  # fmt: skip
     ledgers = ledger_view.load_ledgers(session, _wid(worker))
     orders = [
         o for o in karkhana_view.all_orders_any(ledgers, dt.date.today()) if o.buyer_id == ledger.id
@@ -137,7 +156,8 @@ def _buyer(
     advance = -due if due < 0 else None
     return render(request, "pages/buyer_detail.html", worker.language, nav="contractors",
                   buyer=ledger.contractor, orders=orders, due=max(due, ZERO), advance=advance,
-                  payments=payments)  # fmt: skip
+                  payments=payments, contact=ledger.contractor,
+                  phone_status=phone_status)  # fmt: skip
 
 
 @router.get("/earnings", response_class=HTMLResponse)

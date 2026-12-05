@@ -586,4 +586,25 @@ STRINGS: dict[str, str] = {
     "mode_contractor": "I receive hisaab (seth / buyer)",
     "settings_phone": "Logged in as {phone}",
     "logout": "Log out",
+    # Contractor portal (/c) and the contact's phone number on her book
+    "portal_title": "Hisaab sent to you",
+    "portal_hello": "Namaste, {name}",
+    "portal_from": "From {name}",
+    "portal_kind_statement": "Statement",
+    "portal_kind_bill": "Bill",
+    "portal_sent_on": "Sent {date}",
+    "portal_due": "Due",
+    "portal_status_open": "Waiting for your answer",
+    "portal_status_agreed": "You agreed",
+    "portal_status_disputed": "You marked a difference",
+    "portal_open": "Open hisaab",
+    "portal_expired": "This link has expired. Ask for a new one.",
+    "portal_empty": "Nothing yet. When a karigar sends a hisaab to your number, it shows here.",
+    "contractor_phone_label": "Phone number",
+    "contractor_phone_save": "Save",
+    "contractor_phone_saved": "Number saved.",
+    "contractor_phone_help": (
+        "WhatsApp opens {name}'s chat directly, and {name} can log in with this number to see "
+        "the hisaab you send."
+    ),
 }

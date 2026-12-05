@@ -549,4 +549,24 @@ STRINGS: dict[str, str] = {
     "mode_contractor": "मुझे हिसाब मिलता है (सेठ / बायर)",
     "settings_phone": "लॉगिन: {phone}",
     "logout": "लॉगआउट",
+    # Contractor portal (/c) and the contact's phone number on her book
+    "portal_title": "आपको भेजा गया हिसाब",
+    "portal_hello": "नमस्ते, {name}",
+    "portal_from": "{name} से",
+    "portal_kind_statement": "हिसाब",
+    "portal_kind_bill": "बिल",
+    "portal_sent_on": "{date} को भेजा",
+    "portal_due": "बाकी",
+    "portal_status_open": "आपके जवाब का इंतज़ार",
+    "portal_status_agreed": "आपने हाँ कहा",
+    "portal_status_disputed": "आपने फ़र्क बताया",
+    "portal_open": "हिसाब खोलो",
+    "portal_expired": "यह लिंक पुराना हो गया। नया लिंक माँगिए।",
+    "portal_empty": "अभी कुछ नहीं। जब कोई कारीगर आपके नंबर पर हिसाब भेजेगा, यहाँ दिखेगा।",
+    "contractor_phone_label": "फ़ोन नंबर",
+    "contractor_phone_save": "सेव करो",
+    "contractor_phone_saved": "नंबर सेव हो गया।",
+    "contractor_phone_help": (
+        "WhatsApp सीधे {name} की चैट खोलेगा, और {name} इस नंबर से लॉगिन करके आपका भेजा हिसाब देख सकते हैं।"
+    ),
 }

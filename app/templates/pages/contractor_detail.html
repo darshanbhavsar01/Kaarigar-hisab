@@ -44,6 +44,8 @@
   {% endif %}
 </header>
 
+{% include "partials/contractor_phone.html" %}
+
 {% if d.alerts %}
 <ul class="mt-4 space-y-3">
   {% for alert in d.alerts %}<li>{{ alert_banner(alert, t) }}</li>{% endfor %}

@@ -20,6 +20,7 @@ from app.routers import (
     parchi_link,
     phase7,
     pin,
+    portal,
     trust,
 )
 from app.seed import seed_demo, seed_karkhana_demo, seed_samples
@@ -100,6 +101,7 @@ def create_app() -> FastAPI:
     app.include_router(compose.router)
     app.include_router(media.router)
     app.include_router(pin.router)
+    app.include_router(portal.router)
     app.include_router(phase7.router)
     app.include_router(parchi_link.router)
     app.include_router(trust.router)

@@ -11,6 +11,7 @@ from itsdangerous import BadData, BadSignature, URLSafeSerializer, URLSafeTimedS
 
 from app.auth import accounts
 from app.auth import sessions as auth_sessions
+from app.auth.phones import display_phone
 from app.config import get_settings
 from app.db import DbSession
 from app.i18n import HTML_LANG, format_date, get_strings, speech_lang
@@ -61,6 +62,7 @@ templates.env.globals["ai_ready"] = ai_ready
 templates.env.globals["voice_ready"] = voice_ready
 templates.env.globals["in_app_mic"] = in_app_mic
 templates.env.globals["speech_lang"] = speech_lang
+templates.env.globals["display_phone"] = display_phone
 
 # Demo books only (and books made before phone login, until they log in once).
 COOKIE = "kh_worker"

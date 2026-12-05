@@ -569,4 +569,27 @@ STRINGS: dict[str, str] = {
     "mode_contractor": "Mujhe hisaab milta hai (seth / buyer)",
     "settings_phone": "Login: {phone}",
     "logout": "Logout",
+    # Contractor portal (/c) and the contact's phone number on her book
+    "portal_title": "Aapko bheja gaya hisaab",
+    "portal_hello": "Namaste, {name}",
+    "portal_from": "{name} se",
+    "portal_kind_statement": "Hisaab",
+    "portal_kind_bill": "Bill",
+    "portal_sent_on": "{date} ko bheja",
+    "portal_due": "Baaki",
+    "portal_status_open": "Aapke jawab ka intezaar",
+    "portal_status_agreed": "Aapne haan kaha",
+    "portal_status_disputed": "Aapne fark bataya",
+    "portal_open": "Hisaab kholo",
+    "portal_expired": "Yeh link purana ho gaya. Naya link maangiye.",
+    "portal_empty": (
+        "Abhi kuch nahi. Jab koi kaarigar aapke number par hisaab bhejega, yahan dikhega."
+    ),
+    "contractor_phone_label": "Phone number",
+    "contractor_phone_save": "Save karo",
+    "contractor_phone_saved": "Number save ho gaya.",
+    "contractor_phone_help": (
+        "WhatsApp seedha {name} ki chat kholega, aur {name} is number se login karke aapka "
+        "bheja hisaab dekh sakte hain."
+    ),
 }

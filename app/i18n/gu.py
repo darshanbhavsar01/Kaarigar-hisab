@@ -529,7 +529,7 @@ STRINGS: dict[str, str] = {
     "login_phone_label": "મોબાઇલ નંબર",
     "login_channel_question": "કોડ ક્યાં મોકલીએ?",
     "login_send": "કોડ મોકલો",
-    "login_consent": "નંબર ફક્ત લૉગિન માટે છે. તમારો હિસાબ ત્યારે જ કોઈને દેખાશે જ્યારે તમે જાતે મોકલો.",
+    "login_consent": ("નંબર ફક્ત લૉગિન માટે છે. તમારો હિસાબ ત્યારે જ કોઈને દેખાશે જ્યારે તમે જાતે મોકલો."),
     "login_bad_phone": "10 અંકનો મોબાઇલ નંબર લખો.",
     "login_wait_s": "{s} સેકન્ડ રાહ જોઈને નવો કોડ માગો.",
     "login_wait_m": "ઘણી વાર કોડ માગ્યો. {m} મિનિટ પછી ફરી પ્રયાસ કરો.",
@@ -548,4 +548,24 @@ STRINGS: dict[str, str] = {
     "mode_contractor": "મને હિસાબ મળે છે (શેઠ / બાયર)",
     "settings_phone": "લૉગિન: {phone}",
     "logout": "લૉગઆઉટ",
+    # Contractor portal (/c) and the contact's phone number on her book
+    "portal_title": "તમને મોકલેલો હિસાબ",
+    "portal_hello": "નમસ્તે, {name}",
+    "portal_from": "{name} તરફથી",
+    "portal_kind_statement": "હિસાબ",
+    "portal_kind_bill": "બિલ",
+    "portal_sent_on": "{date} એ મોકલ્યો",
+    "portal_due": "બાકી",
+    "portal_status_open": "તમારા જવાબની રાહ",
+    "portal_status_agreed": "તમે હા કહ્યું",
+    "portal_status_disputed": "તમે ફરક બતાવ્યો",
+    "portal_open": "હિસાબ ખોલો",
+    "portal_expired": "આ લિંક જૂની થઈ ગઈ. નવી લિંક માગો.",
+    "portal_empty": "હજી કંઈ નથી. કોઈ કારીગર તમારા નંબર પર હિસાબ મોકલશે ત્યારે અહીં દેખાશે.",
+    "contractor_phone_label": "ફોન નંબર",
+    "contractor_phone_save": "સેવ કરો",
+    "contractor_phone_saved": "નંબર સેવ થઈ ગયો.",
+    "contractor_phone_help": (
+        "WhatsApp સીધી {name} ની ચેટ ખોલશે, અને {name} આ નંબરથી લૉગિન કરીને તમે મોકલેલો હિસાબ જોઈ શકે છે."
+    ),
 }

@@ -13,6 +13,8 @@
   {% if advance %}<p class="text-label text-text-muted">{{ t.buyer_advance.format(amount=advance | inr) }}</p>{% endif %}
 </header>
 
+{% include "partials/contractor_phone.html" %}
+
 <section class="mt-6" aria-labelledby="orders-title">
   <h2 id="orders-title" class="text-h2 font-semibold">{{ t.orders_title }}</h2>
   {% if orders %}
