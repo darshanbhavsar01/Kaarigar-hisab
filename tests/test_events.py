@@ -41,7 +41,10 @@ def test_log_of_another_worker_is_refused(demo) -> None:
 
 def test_contractor_of_another_worker_is_refused(demo) -> None:
     session, worker_id, log_id = demo
-    stranger = Contractor(worker_id=worker_id + 1, name="Stranger")
+    other = Worker(name="Other")
+    session.add(other)
+    session.commit()
+    stranger = Contractor(worker_id=other.id, name="Stranger")
     session.add(stranger)
     session.commit()
     with pytest.raises(LedgerError):

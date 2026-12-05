@@ -13,22 +13,56 @@ from sqlmodel import Session, SQLModel, create_engine
 from app import models  # noqa: F401  (registers tables on SQLModel.metadata)
 from app.config import get_settings
 
+MIGRATIONS_DIR = Path(__file__).parent / "migrations"
+
+
+def normalise_url(url: str) -> str:
+    """Neon and Supabase hand out `postgres://` / `postgresql://` URLs; SQLAlchemy needs
+    the driver named, and psycopg 3 is the one installed."""
+    for prefix in ("postgres://", "postgresql://"):
+        if url.startswith(prefix):
+            return "postgresql+psycopg://" + url.removeprefix(prefix)
+    return url
+
+
+def is_sqlite(url: str) -> bool:
+    return url.startswith("sqlite")
+
 
 @lru_cache
 def get_engine() -> Engine:
-    url = get_settings().database_url
+    url = normalise_url(get_settings().database_url)
     if url == "sqlite://":
         # In-memory DB (tests): one shared connection, or each session sees an empty DB.
         return create_engine(url, connect_args={"check_same_thread": False}, poolclass=StaticPool)
     if url.startswith("sqlite:///"):
         Path(url.removeprefix("sqlite:///")).parent.mkdir(parents=True, exist_ok=True)
-    return create_engine(url, connect_args={"check_same_thread": False})
+        return create_engine(url, connect_args={"check_same_thread": False})
+    # Serverless Postgres (Neon, Supabase) closes idle connections: test each one before
+    # use and recycle well inside their idle timeout.
+    return create_engine(url, pool_pre_ping=True, pool_recycle=300, pool_size=5, max_overflow=5)
 
 
 def init_db() -> None:
+    """SQLite (local, tests, the old Litestream deploy) builds tables from the models;
+    Postgres is only ever changed by Alembic migrations."""
     engine = get_engine()
-    SQLModel.metadata.create_all(engine)
-    add_missing_columns(engine)
+    if is_sqlite(engine.url.drivername):
+        SQLModel.metadata.create_all(engine)
+        add_missing_columns(engine)
+    else:
+        run_migrations(engine)
+
+
+def run_migrations(engine: Engine) -> None:
+    from alembic import command
+    from alembic.config import Config
+
+    config = Config()
+    config.set_main_option("script_location", str(MIGRATIONS_DIR))
+    with engine.begin() as connection:
+        config.attributes["connection"] = connection
+        command.upgrade(config, "head")
 
 
 def add_missing_columns(engine: Engine) -> list[str]:

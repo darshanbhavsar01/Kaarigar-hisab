@@ -3,7 +3,8 @@
 import os
 
 # Must be set before app modules read settings (they are cached on first use).
-os.environ["DATABASE_URL"] = "sqlite://"
+# TEST_DATABASE_URL runs the same suite against Postgres (see docs/AUTH.md).
+os.environ["DATABASE_URL"] = os.environ.get("TEST_DATABASE_URL", "sqlite://")
 os.environ["SEED_DEMO_DATA"] = "true"
 os.environ["SECRET_KEY"] = "test-secret"
 
@@ -11,11 +12,12 @@ from collections.abc import Iterator
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import text
 from sqlmodel import Session, SQLModel
 
 from app import web
 from app.config import Settings
-from app.db import get_engine
+from app.db import get_engine, is_sqlite, run_migrations
 from app.main import app
 
 
@@ -30,7 +32,13 @@ def keys_configured(monkeypatch: pytest.MonkeyPatch) -> None:
 def engine():
     engine = get_engine()
     SQLModel.metadata.drop_all(engine)
-    SQLModel.metadata.create_all(engine)
+    if is_sqlite(engine.url.drivername):
+        SQLModel.metadata.create_all(engine)
+    else:
+        # Postgres is built by the migrations, as in production.
+        with engine.begin() as connection:
+            connection.execute(text("DROP TABLE IF EXISTS alembic_version"))
+        run_migrations(engine)
     return engine
 
 

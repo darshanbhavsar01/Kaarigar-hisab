@@ -347,7 +347,10 @@ def test_save_guards_for_orders(session: Session) -> None:
     session.commit()
     assert log.id is not None
     buyer = session.exec(select(Contractor).where(Contractor.name == "Meera Boutique")).one()
-    stranger = CustomerOrder(worker_id=999, buyer_id=buyer.id or 0, item="X", quantity=1,
+    other = Worker(name="Other karkhana", mode="karkhana")
+    session.add(other)
+    session.commit()
+    stranger = CustomerOrder(worker_id=other.id or 0, buyer_id=buyer.id or 0, item="X", quantity=1,
                              sell_rate=D("1"), due_date=TODAY, created_at=TODAY)  # fmt: skip
     session.add(stranger)
     session.commit()
