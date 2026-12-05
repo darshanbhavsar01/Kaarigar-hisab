@@ -9,11 +9,13 @@ from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 from itsdangerous import BadData, BadSignature, URLSafeSerializer, URLSafeTimedSerializer
 
+from app.auth import accounts
+from app.auth import sessions as auth_sessions
 from app.config import get_settings
 from app.db import DbSession
 from app.i18n import HTML_LANG, format_date, get_strings, speech_lang
 from app.i18n.numbers import format_inr, format_percent
-from app.models import Worker
+from app.models import Account, Worker, utcnow
 
 APP_DIR = Path(__file__).parent
 templates = Jinja2Templates(directory=APP_DIR / "templates")
@@ -60,7 +62,9 @@ templates.env.globals["voice_ready"] = voice_ready
 templates.env.globals["in_app_mic"] = in_app_mic
 templates.env.globals["speech_lang"] = speech_lang
 
+# Demo books only (and books made before phone login, until they log in once).
 COOKIE = "kh_worker"
+SESSION_COOKIE = "kh_session"
 UNLOCK_COOKIE = "kh_unlock"
 ONE_YEAR = 365 * 24 * 3600
 # With a PIN set, the app locks itself after this long without use (shared phones).
@@ -68,11 +72,68 @@ UNLOCK_IDLE_S = 30 * 60
 
 
 class NeedsOnboarding(Exception):
-    """No valid worker cookie; the app redirects to onboarding."""
+    """Nobody logged in (and no demo book); the app redirects to onboarding."""
 
 
 class NeedsUnlock(Exception):
     """The worker has a PIN and this browser has not entered it recently."""
+
+
+class WrongPortal(Exception):
+    """Logged in, but this page belongs to another role (or the profile is unfinished)."""
+
+    def __init__(self, path: str) -> None:
+        super().__init__(path)
+        self.path = path
+
+
+def _secure() -> bool:
+    return get_settings().app_env == "prod"
+
+
+def start_session(response: Response, token: str, max_age: int) -> None:
+    response.set_cookie(SESSION_COOKIE, token, max_age=max_age, httponly=True,
+                        samesite="lax", secure=_secure())  # fmt: skip
+
+
+def drop_login(request: Request, response: Response, session: DbSession) -> None:
+    """The server forgets this browser's session and the browser drops its cookie."""
+    token = request.cookies.get(SESSION_COOKIE, "")
+    if token:
+        auth_sessions.revoke(session, token, utcnow())
+        response.delete_cookie(SESSION_COOKIE)
+
+
+def end_session(request: Request, response: Response, session: DbSession) -> None:
+    """Logout: no session, no demo book, no unlock left in this browser."""
+    drop_login(request, response, session)
+    for name in (COOKIE, UNLOCK_COOKIE):
+        response.delete_cookie(name)
+
+
+def optional_account(request: Request, session: DbSession) -> Account | None:
+    """The logged-in account, looked up once per request."""
+    if not hasattr(request.state, "account"):
+        found = auth_sessions.lookup(session, request.cookies.get(SESSION_COOKIE, ""), utcnow())
+        request.state.account = found[1] if found else None
+        request.state.session_token_hash = found[0].token_hash if found else ""
+    return request.state.account
+
+
+def current_account(request: Request, session: DbSession) -> Account:
+    account = optional_account(request, session)
+    if account is None:
+        raise NeedsOnboarding
+    return account
+
+
+def legacy_worker(request: Request, session: DbSession) -> Worker | None:
+    """The book named by the old worker cookie, if any (demo, or made before phone login)."""
+    try:
+        worker_id = _serializer().loads(request.cookies.get(COOKIE, ""))
+    except BadSignature:
+        return None
+    return session.get(Worker, worker_id) if isinstance(worker_id, int) else None
 
 
 def _serializer() -> URLSafeSerializer:
@@ -88,10 +149,6 @@ def remember_worker(response: Response, worker_id: int) -> None:
         samesite="lax",
         secure=get_settings().app_env == "prod",
     )
-
-
-def forget_worker(response: Response) -> None:
-    response.delete_cookie(COOKIE)
 
 
 def _unlock_serializer() -> URLSafeTimedSerializer:
@@ -121,13 +178,16 @@ def unlocked_worker_id(request: Request) -> int | None:
 
 
 def cookie_worker(request: Request, session: DbSession) -> Worker:
-    """Who this browser belongs to (no PIN check). Used by the unlock screen itself."""
-    try:
-        worker_id = _serializer().loads(request.cookies.get(COOKIE, ""))
-    except BadSignature:
-        raise NeedsOnboarding from None
-    worker = session.get(Worker, worker_id)
-    if worker is None:
+    """Whose book this browser opens (no PIN check; the unlock screen uses it).
+    A logged-in worker gets her own book; without a login only a demo book opens."""
+    account = optional_account(request, session)
+    if account is not None:
+        worker = accounts.worker_for(session, account) if account.role == "worker" else None
+        if worker is None:
+            raise WrongPortal(accounts.home_path(account))
+        return worker
+    worker = legacy_worker(request, session)
+    if worker is None or not worker.is_demo:
         raise NeedsOnboarding
     return worker
 

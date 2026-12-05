@@ -16,6 +16,7 @@ from sqlalchemy import text
 from sqlmodel import Session, SQLModel
 
 from app import web
+from app.auth.providers import ConsoleOtp, get_otp_provider
 from app.config import Settings
 from app.db import get_engine, is_sqlite, run_migrations
 from app.main import app
@@ -26,6 +27,15 @@ def keys_configured(monkeypatch: pytest.MonkeyPatch) -> None:
     """Pages render as if AI and voice keys are set, whatever the local .env holds."""
     keys = Settings(gemini_api_key_primary="test-key", groq_api_key="test-key")
     monkeypatch.setattr(web, "get_settings", lambda: keys)
+
+
+@pytest.fixture(autouse=True)
+def otp_console() -> Iterator[ConsoleOtp]:
+    """Login codes go to an in-memory console provider, never to a real phone."""
+    console = ConsoleOtp()
+    app.dependency_overrides[get_otp_provider] = lambda: console
+    yield console
+    app.dependency_overrides.pop(get_otp_provider, None)
 
 
 @pytest.fixture

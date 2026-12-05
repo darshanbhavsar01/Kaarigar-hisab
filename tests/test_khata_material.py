@@ -21,6 +21,7 @@ from app.i18n import format_date, get_strings
 from app.main import app
 from app.models import Batch, Contractor, MaterialIssue, VoiceLog, Worker
 from app.schemas import ParsedActions, ParsedEvent
+from tests.auth_helpers import new_worker
 
 HOME = {"HX-Request": "true", "HX-Current-URL": "http://testserver/"}
 EN, HL = get_strings("en"), get_strings("hinglish")
@@ -194,7 +195,7 @@ def test_which_material_came_back(owner: TestClient, voice: Scripted, session: S
 
 
 def test_material_notices_in_an_empty_book(client: TestClient, voice: Scripted) -> None:
-    client.post("/onboarding", data={"lang": "en", "name": "Asha", "mode": "karkhana"})
+    new_worker(client, "Asha", "en", "karkhana")
     given = say(client, voice, [ev("material_issued", contractor_name="Farida", material="silk",
                                    quantity=2)])  # fmt: skip
     assert EN["err_no_batch_for_material"] in given

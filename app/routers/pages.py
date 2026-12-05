@@ -6,6 +6,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
+from app.auth.phones import display_phone
 from app.db import DbSession
 from app.i18n import LANGUAGES, get_strings
 from app.ledger.engine import ZERO
@@ -22,7 +23,7 @@ from app.services import (
     vasooli,
 )
 from app.services.earnings import earnings_view
-from app.web import current_worker, forget_worker, remember_worker, render
+from app.web import current_worker, end_session, remember_worker, render
 
 router = APIRouter()
 CurrentWorker = Annotated[Worker, Depends(current_worker)]
@@ -150,9 +151,11 @@ def earnings(
 
 @router.get("/settings", response_class=HTMLResponse)
 def settings(request: Request, worker: CurrentWorker, pin: str = "", upi: str = "") -> HTMLResponse:
+    account = getattr(request.state, "account", None)
     return render(
         request, "pages/settings.html", worker.language, nav="settings",
         worker=worker, languages=LANGUAGES,
+        login_phone=display_phone(account.phone) if account else "",
         pin_status=pin if pin in {"saved", "mismatch"} else "",
         upi_status=upi if upi in {"saved", "invalid"} else "",
     )  # fmt: skip
@@ -249,7 +252,7 @@ def set_organiser_sharing(
 
 
 @router.post("/settings/logout")
-def logout() -> RedirectResponse:
+def logout(request: Request, session: DbSession) -> RedirectResponse:
     response = RedirectResponse("/onboarding", status_code=303)
-    forget_worker(response)
+    end_session(request, response, session)
     return response

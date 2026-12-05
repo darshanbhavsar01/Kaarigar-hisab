@@ -11,6 +11,7 @@ from sqlmodel import Session
 from app.config import get_settings
 from app.db import get_engine, init_db
 from app.routers import (
+    auth,
     compose,
     karkhana,
     media,
@@ -27,6 +28,7 @@ from app.web import (
     UNLOCK_COOKIE,
     NeedsOnboarding,
     NeedsUnlock,
+    WrongPortal,
     mark_unlocked,
     unlocked_worker_id,
 )
@@ -58,6 +60,10 @@ def _to_unlock(request: Request, exc: NeedsUnlock) -> Response:
     return _redirect(request, "/unlock")
 
 
+def _to_own_portal(request: Request, exc: WrongPortal) -> Response:
+    return _redirect(request, exc.path)
+
+
 async def _keep_unlocked(request: Request, call_next):
     """Sliding PIN timeout: any request while unlocked restarts the 30-minute clock,
     unless the route itself just locked or unlocked (it already set the cookie)."""
@@ -79,6 +85,7 @@ def create_app() -> FastAPI:
     app.mount("/static", StaticFiles(directory=APP_DIR / "static"), name="static")
     app.add_exception_handler(NeedsOnboarding, _to_onboarding)  # type: ignore[arg-type]
     app.add_exception_handler(NeedsUnlock, _to_unlock)  # type: ignore[arg-type]
+    app.add_exception_handler(WrongPortal, _to_own_portal)  # type: ignore[arg-type]
     app.middleware("http")(_keep_unlocked)
 
     # Cloud Run's front end reserves /healthz on run.app URLs, so /health is the one to
@@ -88,6 +95,7 @@ def create_app() -> FastAPI:
     def health() -> dict[str, str]:
         return {"status": "ok"}
 
+    app.include_router(auth.router)
     app.include_router(onboarding.router)
     app.include_router(compose.router)
     app.include_router(media.router)

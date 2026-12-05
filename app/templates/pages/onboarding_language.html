@@ -9,7 +9,7 @@
   <ul class="mt-8 space-y-3">
     {% for code, native in languages %}
     <li>
-      <a href="/onboarding/name?lang={{ code }}"
+      <a href="/login?lang={{ code }}"
          class="flex min-h-20 items-center justify-between rounded-card border border-border bg-surface px-5 text-h1 font-semibold hover:border-brand focus-visible:outline-2 focus-visible:outline-brand">
         <span lang="{{ 'hi-Latn' if code == 'hinglish' else code }}">{{ native }}</span>
         <span class="text-text-muted">{{ icon("chevron-right") }}</span>

@@ -42,6 +42,7 @@ def test_add_missing_columns_upgrades_old_database(tmp_path: Path) -> None:
         conn.execute(text("INSERT INTO worker (name, is_demo) VALUES ('Old', 0)"))
     added = add_missing_columns(engine)
     assert set(added) == {
+        "worker.account_id",
         "worker.area",
         "worker.share_with_organiser",
         "worker.is_sample",

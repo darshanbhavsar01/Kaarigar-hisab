@@ -29,8 +29,69 @@ def utcnow() -> dt.datetime:
     return dt.datetime.now(dt.UTC)
 
 
+class Account(SQLModel, table=True):
+    """A person who logs in with a verified phone number. One phone has one role: her
+    book (worker), the contractor portal, or admin. Demo books have no account."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    phone: str = Field(index=True, unique=True)  # +91XXXXXXXXXX
+    # "" until the profile step after the first login | worker | contractor | admin
+    role: str = ""
+    name: str = ""
+    language: str = "hinglish"
+    status: str = "active"  # active | suspended
+    consent_at: dt.datetime | None = None  # saw the privacy notice and asked for a code
+    created_at: dt.datetime = Field(default_factory=utcnow)
+    last_login_at: dt.datetime | None = None
+
+
+class OtpChallenge(SQLModel, table=True):
+    """One login code sent. Rows also drive the per-phone, per-IP and daily send limits."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    phone: str = Field(index=True)
+    channel: str  # whatsapp | sms
+    provider: str  # console | twilio
+    # HMAC of the code when we made it; None when the provider keeps the code (Twilio).
+    code_hash: str | None = None
+    status: str = "sent"  # sent | verified | failed (not sent) | locked (too many tries)
+    attempts: int = 0
+    ip: str = Field(default="", index=True)
+    created_at: dt.datetime = Field(default_factory=utcnow, index=True)
+    expires_at: dt.datetime
+    verified_at: dt.datetime | None = None
+
+
+class AuthSession(SQLModel, table=True):
+    """A logged-in browser. The cookie holds a random token; only its SHA-256 is stored,
+    so a leaked database cannot be used to log in."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    token_hash: str = Field(index=True, unique=True)
+    account_id: int = Field(foreign_key="account.id", index=True)
+    kind: str = "user"  # user | admin (shorter life)
+    user_agent: str = ""
+    created_at: dt.datetime = Field(default_factory=utcnow)
+    last_seen_at: dt.datetime = Field(default_factory=utcnow)
+    expires_at: dt.datetime
+    revoked_at: dt.datetime | None = None
+
+
+class AdminAuditLog(SQLModel, table=True):
+    """Every change an admin makes, and every account an admin opens."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    admin_account_id: int = Field(foreign_key="account.id", index=True)
+    action: str  # view_account | suspend | reactivate | revoke_sessions
+    target_account_id: int | None = Field(default=None, foreign_key="account.id")
+    detail: str = ""
+    created_at: dt.datetime = Field(default_factory=utcnow, index=True)
+
+
 class Worker(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
+    # The login that owns this book; None for demo and sample books.
+    account_id: int | None = Field(default=None, foreign_key="account.id", index=True)
     name: str
     phone: str | None = None
     language: str = "hinglish"  # gu | hi | hinglish | en

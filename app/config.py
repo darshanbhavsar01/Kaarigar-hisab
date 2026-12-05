@@ -79,6 +79,34 @@ class Settings(BaseSettings):
     # Organiser view is off unless an access code is configured.
     organiser_code: str = ""
 
+    # Phone login. "console" logs the code (and shows it on screen when APP_ENV=local);
+    # "twilio" sends it with Twilio Verify by WhatsApp or SMS.
+    otp_provider: str = "console"
+    twilio_account_sid: str = ""
+    twilio_auth_token: str = ""
+    twilio_verify_service_sid: str = ""
+    # Channels offered on the login screen, first one preselected.
+    otp_channels: str = "whatsapp,sms"
+    # Cost guard: codes sent across all users per UTC day (each one costs money).
+    otp_daily_cap: int = 500
+    # Comma-separated +91 numbers that log in to /admin. Removing a number here takes
+    # admin rights away on the next request.
+    admin_phones: str = ""
+    session_days: int = 90
+    admin_session_hours: int = 8
+
+    @property
+    def otp_channel_list(self) -> list[str]:
+        allowed = {"whatsapp", "sms"}
+        return [c.strip() for c in self.otp_channels.split(",") if c.strip() in allowed] or ["sms"]
+
+    @property
+    def admin_phone_set(self) -> set[str]:
+        from app.auth.phones import normalise_phone
+
+        phones = (normalise_phone(p) for p in self.admin_phones.split(","))
+        return {p for p in phones if p}
+
     @property
     def ai_ready(self) -> bool:
         """True when at least one LLM key is set; without it voice entry cannot work."""

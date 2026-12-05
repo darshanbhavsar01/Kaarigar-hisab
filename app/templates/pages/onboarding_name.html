@@ -2,7 +2,6 @@
 {% from "partials/ui.html" import icon %}
 {% block content %}
 <section class="pt-12">
-  <a href="/onboarding" class="inline-flex min-h-12 items-center text-label font-medium text-text-muted">{{ icon("chevron-left", "size-5") }}{{ t.back }}</a>
   <form method="post" action="/onboarding" class="mt-4">
     <input type="hidden" name="lang" value="{{ lang }}">
     <label for="name" class="block text-h1 font-semibold">{{ t.name_title }}</label>
@@ -11,8 +10,8 @@
            class="mt-6 block min-h-14 w-full rounded-btn border border-border bg-surface px-4 text-h2 focus:border-brand focus:outline-none">
     <fieldset class="mt-6">
       <legend class="text-label font-medium text-text-muted">{{ t.mode_question }}</legend>
-      <div class="mt-2 grid grid-cols-2 gap-3">
-        {% for code in ("karigar", "karkhana") %}
+      <div class="mt-2 grid grid-cols-1 gap-3">
+        {% for code in kinds %}
         <label class="flex min-h-14 cursor-pointer items-center justify-center rounded-btn border border-border px-2 text-center text-body font-semibold has-[:checked]:border-brand has-[:checked]:bg-brand-soft has-[:checked]:text-brand">
           <input type="radio" name="mode" value="{{ code }}" class="sr-only" {% if code == "karigar" %}checked{% endif %}>
           {{ t["mode_" ~ code] }}

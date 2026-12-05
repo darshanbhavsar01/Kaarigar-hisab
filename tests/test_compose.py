@@ -14,6 +14,7 @@ from app.db import get_engine
 from app.main import app
 from app.models import Batch, Contractor, Payment, Rejection, ReturnEntry, VoiceLog
 from app.schemas import ParsedEvent
+from tests.auth_helpers import new_worker
 
 HOME = {"HX-Request": "true", "HX-Current-URL": "http://testserver/"}
 
@@ -346,7 +347,7 @@ def test_nothing_open_for_new_worker(client: TestClient) -> None:
     voice = Voice()
     app.dependency_overrides[get_extractor] = lambda: voice
     try:
-        client.post("/onboarding", data={"lang": "hinglish", "name": "Asha"})
+        new_worker(client, "Asha")
         html = say(client, voice, "x", event_type="work_returned", pieces=5)
         assert "Kisi seth ka kaam baaki nahi hai" in html
     finally:

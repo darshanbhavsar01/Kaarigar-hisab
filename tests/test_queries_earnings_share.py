@@ -16,6 +16,7 @@ from app.services import queries
 from app.services.earnings import earnings_view
 from app.services.ledger_view import load_ledgers
 from app.services.statements import build_statement, whatsapp_link
+from tests.auth_helpers import new_worker
 
 TODAY = dt.date(2026, 12, 13)
 T = get_strings("hinglish")
@@ -181,7 +182,7 @@ def test_reset_demo_restores_seed_and_is_demo_only(demo_client: TestClient) -> N
     assert response.status_code == 303
     assert "₹640" in demo_client.get("/").text
     assert "Demo dobara shuru karo" in demo_client.get("/settings").text
-    demo_client.post("/onboarding", data={"lang": "hinglish", "name": "Asha"})
+    new_worker(demo_client, "Asha")
     assert "Demo dobara" not in demo_client.get("/settings").text
     assert demo_client.post("/settings/reset-demo").status_code == 403
 

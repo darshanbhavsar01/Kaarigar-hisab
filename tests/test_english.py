@@ -13,6 +13,7 @@ from app.seed import seed_demo
 from app.services import speech
 from app.services.ledger_view import load_ledgers
 from app.services.statements import build_private_note, build_statement
+from tests.auth_helpers import login
 
 TODAY = dt.date(2026, 12, 13)
 
@@ -59,6 +60,7 @@ def test_onboarding_has_four_cards_and_creates_english_worker(client: TestClient
     for native in ("ગુજરાતી", "हिंदी", "Hinglish", "English"):
         assert native in html
     assert "Choose your language" in html
+    login(client, lang="en")
     assert "What is your name?" in client.get("/onboarding/name?lang=en").text
     home = client.post("/onboarding", data={"lang": "en", "name": "Asha"}).text
     assert 'lang="en"' in home and "Asha" in home

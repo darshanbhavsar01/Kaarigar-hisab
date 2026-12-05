@@ -21,6 +21,7 @@ from app.models import Contractor, CustomerOrder, ShareLink, Worker, utcnow
 from app.schemas import ParsedActions, ParsedEvent
 from app.services import brief, sharing, vasooli
 from app.services.ledger_view import load_ledgers
+from tests.auth_helpers import new_worker
 
 HOME = {"HX-Request": "true", "HX-Current-URL": "http://testserver/"}
 TODAY = dt.date.today()
@@ -211,7 +212,7 @@ def test_his_queue_work_and_overdue_bill(owner: TestClient, session: Session) ->
 
 def new_book(client: TestClient) -> None:
     client.cookies.clear()
-    client.post("/onboarding", data={"lang": "en", "name": "Asha", "mode": "karkhana"})
+    new_worker(client, "Asha", "en", "karkhana")
 
 
 def test_empty_queue(owner: TestClient) -> None:

@@ -27,6 +27,7 @@ from app.services.events import apply_many
 from app.services.karkhana_compose import resolve
 from app.services.ledger_view import load_ledgers
 from app.services.ratelimit import RateLimiter
+from tests.auth_helpers import new_worker
 
 HOME = {"HX-Request": "true", "HX-Current-URL": "http://testserver/"}
 T = get_strings("en")
@@ -289,7 +290,7 @@ def test_bill_link_agree_pay_and_confirm(owner: TestClient, session: Session) ->
 def test_onboarding_and_settings_mode(client: TestClient, session: Session) -> None:
     page = client.get("/onboarding").text
     assert T["try_demo_karkhana"] in page or get_strings("hinglish")["try_demo_karkhana"] in page
-    client.post("/onboarding", data={"lang": "en", "name": "Imran", "mode": "karkhana"})
+    new_worker(client, "Imran", "en", "karkhana")
     assert T["nav_orders"] in client.get("/").text
     client.post("/settings/mode", data={"mode": "karigar", "business_name": " Imran  Works "})
     worker = session.exec(select(Worker).where(Worker.name == "Imran")).one()

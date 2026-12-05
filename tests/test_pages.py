@@ -3,6 +3,7 @@
 from fastapi.testclient import TestClient
 
 from app.web import COOKIE
+from tests.auth_helpers import login
 
 
 def test_no_cookie_redirects_to_onboarding(client: TestClient) -> None:
@@ -29,6 +30,7 @@ def test_onboarding_language_cards(client: TestClient) -> None:
 
 
 def test_onboarding_creates_worker_with_empty_home(client: TestClient) -> None:
+    login(client, lang="gu")
     assert "તમારું નામ શું છે?" in client.get("/onboarding/name?lang=gu").text
     response = client.post("/onboarding", data={"lang": "gu", "name": "  Meena   ben "})
     assert response.status_code == 200
@@ -38,6 +40,7 @@ def test_onboarding_creates_worker_with_empty_home(client: TestClient) -> None:
 
 
 def test_onboarding_rejects_blank_name_and_bad_language(client: TestClient) -> None:
+    login(client)
     response = client.post(
         "/onboarding", data={"lang": "xx", "name": "   "}, follow_redirects=False
     )

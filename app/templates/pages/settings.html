@@ -4,6 +4,7 @@
 <header class="pt-8">
   <h1 class="text-h1 font-semibold">{{ t.settings_title }}</h1>
   <p class="text-label text-text-muted">{{ worker.name }}</p>
+  {% if login_phone %}<p class="num text-label text-text-muted">{{ t.settings_phone.format(phone=login_phone) }}</p>{% endif %}
 </header>
 
 <form method="post" action="/settings/language" class="mt-6 rounded-card border border-border bg-surface p-5">
@@ -128,7 +129,7 @@
 
 <form method="post" action="/settings/logout" class="mt-4">
   <button type="submit" class="min-h-12 w-full rounded-btn border border-border bg-surface text-label font-medium text-text">
-    {{ t.switch_user }}
+    {{ t.logout if login_phone else t.switch_user }}
   </button>
 </form>
 {% endblock %}
