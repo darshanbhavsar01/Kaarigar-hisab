@@ -1,5 +1,5 @@
-"""Accounts after a verified code: first login, the profile step, roles and where each
-role lands. One phone has exactly one role for now (worker, contractor or admin)."""
+"""Accounts: creating one at sign-up, the profile step, roles and where each role lands.
+One phone has exactly one role for now (worker, contractor or admin)."""
 
 import datetime as dt
 
@@ -45,21 +45,20 @@ def _adopt(account: Account, legacy: Worker | None) -> None:
     account.role, account.name, account.language = "worker", legacy.name, legacy.language
 
 
-def login(
+def is_admin_phone(phone: str) -> bool:
+    return phone in get_settings().admin_phone_set
+
+
+def create(
     session: Session, phone: str, lang: str, now: dt.datetime, legacy: Worker | None = None
 ) -> Account:
-    """The account for a just-verified number, created on its first login."""
-    account = by_phone(session, phone)
-    if account is None:
-        role = "admin" if phone in get_settings().admin_phone_set else ""
-        account = Account(phone=phone, role=role, language=lang, consent_at=now, created_at=now)
-        session.add(account)
-        session.flush()
-        if not role:
-            _adopt(account, legacy)
-    account.last_login_at = now
+    """A new account (not yet committed). An ADMIN_PHONES number becomes admin."""
+    role = "admin" if is_admin_phone(phone) else ""
+    account = Account(phone=phone, role=role, language=lang, consent_at=now, created_at=now)
     session.add(account)
-    session.commit()
+    session.flush()
+    if not role:
+        _adopt(account, legacy)
     return account
 
 

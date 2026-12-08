@@ -1,5 +1,5 @@
-"""Admin portal: only ADMIN_PHONES get in, it shows counts not contents, every change
-needs the CSRF token and lands in the audit log."""
+"""Admin portal: only ADMIN_PHONES get in (their PIN is set on the server), it shows
+counts not contents, every change needs the CSRF token and lands in the audit log."""
 
 import re
 
@@ -7,11 +7,11 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlmodel import Session, col, select
 
-from app.auth import accounts
+from app.auth import accounts, pin_login
 from app.config import Settings
-from app.models import Account, AdminAuditLog, AuthSession, Contractor, Worker
+from app.models import Account, AdminAuditLog, AuthSession, Contractor, Worker, utcnow
 from app.web import SESSION_COOKIE
-from tests.auth_helpers import login, new_worker
+from tests.auth_helpers import PIN, login, new_worker
 
 ADMIN = "9000000001"
 
@@ -21,6 +21,12 @@ def admin_numbers(monkeypatch: pytest.MonkeyPatch) -> Settings:
     settings = Settings(admin_phones=f"+91{ADMIN}")
     monkeypatch.setattr(accounts, "get_settings", lambda: settings)
     return settings
+
+
+@pytest.fixture(autouse=True)
+def admin_pin(session: Session, admin_numbers: Settings) -> None:
+    """What `python -m app.auth.set_pin` does on the server for an admin number."""
+    pin_login.set_pin(session, f"+91{ADMIN}", PIN, utcnow())
 
 
 def worker_account(client: TestClient, session: Session, name: str = "Asha") -> Account:

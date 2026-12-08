@@ -15,7 +15,6 @@ from app.models import (
     AdminAuditLog,
     AuthSession,
     Contractor,
-    OtpChallenge,
     ShareLink,
     VoiceLog,
     Worker,
@@ -32,7 +31,7 @@ class Overview:
     new_7d: int
     active_7d: int
     suspended: int
-    otp_today: dict[str, int]  # sent | verified | failed | locked
+    pin_locked: int  # accounts locked out by wrong PINs right now
 
 
 @dataclass(frozen=True)
@@ -71,14 +70,13 @@ def _accounts_where(session: Session, *where) -> int:
 
 def overview(session: Session, now: dt.datetime) -> Overview:
     week_ago = now - dt.timedelta(days=ACTIVE_DAYS)
-    midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
     return Overview(
         roles=_count_by(session, Account.role),
         modes=_count_by(session, Worker.mode, col(Worker.account_id).is_not(None)),
         new_7d=_accounts_where(session, Account.created_at >= week_ago),
         active_7d=_accounts_where(session, col(Account.last_login_at) >= week_ago),
         suspended=_accounts_where(session, Account.status == "suspended"),
-        otp_today=_count_by(session, OtpChallenge.status, OtpChallenge.created_at >= midnight),
+        pin_locked=_accounts_where(session, col(Account.pin_locked_until) > now),
     )
 
 

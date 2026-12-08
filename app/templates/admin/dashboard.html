@@ -17,9 +17,7 @@
       (t.admin_new_7d, overview.new_7d),
       (t.admin_active_7d, overview.active_7d),
       (t.admin_suspended, overview.suspended),
-      (t.admin_otp_verified, overview.otp_today.get("verified", 0)),
-      (t.admin_otp_sent, overview.otp_today.get("sent", 0)),
-      (t.admin_otp_failed, overview.otp_today.get("failed", 0) + overview.otp_today.get("locked", 0)),
+      (t.admin_pin_locked, overview.pin_locked),
     ] %}
     <div class="rounded-card border border-border bg-surface p-4">
       <dt class="text-caption text-text-muted">{{ label }}</dt>
@@ -27,7 +25,6 @@
     </div>
     {% endfor %}
   </dl>
-  <p class="mt-2 text-caption text-text-muted">{{ t.admin_otp_note }}</p>
 </section>
 
 <section class="mt-8" aria-labelledby="accounts-title">

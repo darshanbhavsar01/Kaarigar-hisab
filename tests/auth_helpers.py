@@ -1,14 +1,13 @@
-"""Log in through the real phone + code flow (console provider) in tests."""
+"""Sign up / log in through the real phone + PIN flow in tests."""
 
 import itertools
 
 from fastapi.testclient import TestClient
 
-from app.auth.phones import normalise_phone
-from app.auth.providers import ConsoleOtp, get_otp_provider
-from app.main import app
+from app.main import app  # noqa: F401  (the app must be importable before clients exist)
 
-# A fresh number per login, so the 30-second resend limit never links two tests' logins.
+PIN = "2580"
+# A fresh number per sign-up, so tests never share an account by accident.
 _numbers = itertools.count(1)
 
 
@@ -16,24 +15,12 @@ def next_phone() -> str:
     return f"98{next(_numbers):08d}"
 
 
-def provider() -> ConsoleOtp:
-    found = app.dependency_overrides[get_otp_provider]()
-    assert isinstance(found, ConsoleOtp)
-    return found
-
-
-def request_code(client: TestClient, phone: str, lang: str = "hinglish") -> str:
-    client.post("/login", data={"phone": phone, "lang": lang, "channel": "sms"})
-    number = normalise_phone(phone)
-    assert number is not None
-    return provider().last_code[number]
-
-
-def login(client: TestClient, phone: str | None = None, lang: str = "hinglish") -> str:
-    """Logs in (creating the account on first use); returns the number used."""
+def login(client: TestClient, phone: str | None = None, lang: str = "hinglish",
+          pin: str = PIN) -> str:  # fmt: skip
+    """Signs up on first use (choosing `pin`), else logs in; returns the number used."""
     phone = phone or next_phone()
-    code = request_code(client, phone, lang)
-    client.post("/login/code", data={"code": code})
+    client.post("/login", data={"phone": phone, "lang": lang})
+    client.post("/login/pin", data={"pin": pin, "confirm": pin})
     return phone
 
 

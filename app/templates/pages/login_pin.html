@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% from "partials/ui.html" import icon %}
+{% from "partials/pin_pad.html" import pin_pad with context %}
+{% block content %}
+<section class="pt-12">
+  <a href="/login?lang={{ lang }}" class="inline-flex min-h-12 items-center text-label font-medium text-text-muted">{{ icon("chevron-left", "size-5") }}{{ t.login_change_number }}</a>
+  {% if signup %}
+  <form method="post" action="/login/pin" class="mt-4">
+    <h1 class="text-h1 font-semibold">{{ t.login_signup_title }}</h1>
+    <p class="num mt-2 text-body text-text-muted">{{ phone }}</p>
+    <p class="mt-1 text-body text-text-muted">{{ t.login_signup_help }}</p>
+    <div class="mt-6 grid grid-cols-2 gap-3">
+      <label class="text-label text-text-muted">{{ t.pin_new }}
+        <input name="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required autofocus autocomplete="new-password"
+               {% if error %}aria-invalid="true" aria-describedby="pin-error"{% endif %}
+               class="num mt-1 block min-h-14 w-full rounded-btn border border-border bg-surface px-3 text-center text-h1 tracking-[0.5em] text-text focus:border-brand focus:outline-none">
+      </label>
+      <label class="text-label text-text-muted">{{ t.pin_confirm }}
+        <input name="confirm" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required autocomplete="new-password"
+               class="num mt-1 block min-h-14 w-full rounded-btn border border-border bg-surface px-3 text-center text-h1 tracking-[0.5em] text-text focus:border-brand focus:outline-none">
+      </label>
+    </div>
+    {% if error %}<p id="pin-error" class="mt-3 text-body text-danger" role="alert">{{ error }}</p>{% endif %}
+    <button type="submit" class="mt-6 min-h-14 w-full rounded-btn bg-brand text-h2 font-semibold text-white">{{ t.login_signup_button }}</button>
+    <p class="mt-4 text-center text-label text-text-muted">{{ t.login_consent }}</p>
+  </form>
+  {% else %}
+  <div class="mt-4 flex flex-col items-center">
+    <span class="text-brand">{{ icon("lock", "size-10") }}</span>
+    <p class="num mt-2 text-label font-medium text-text-muted">{{ phone }}</p>
+    <h1 class="mt-1 text-h1 font-semibold">{{ t.pin_title }}</h1>
+    {{ pin_pad("/login/pin", error) }}
+    <p class="mt-8 max-w-[300px] text-center text-label text-text-muted">{{ t.login_forgot_pin }}</p>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

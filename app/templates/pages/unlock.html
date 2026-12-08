@@ -1,35 +1,13 @@
 {% extends "base.html" %}
 {% from "partials/ui.html" import icon %}
+{% from "partials/pin_pad.html" import pin_pad with context %}
 {% block content %}
 <section class="flex min-h-screen flex-col items-center pt-16">
   <span class="text-brand">{{ icon("lock", "size-10") }}</span>
   <p class="mt-2 text-label font-medium text-text-muted">{{ worker.name }}</p>
   <h1 class="mt-1 text-h1 font-semibold">{{ t.pin_title }}</h1>
 
-  {# PIN pad: tapping digits fills `pin`; the form submits itself at 4 digits. #}
-  <form method="post" action="/unlock" class="mt-6 w-full max-w-[300px]"
-        x-data="{ pin: '', press(d) { if (this.pin.length < 4) this.pin += d; if (this.pin.length === 4) this.$nextTick(() => this.$root.submit()) } }">
-    <input type="hidden" name="pin" :value="pin">
-    <div class="flex justify-center gap-4" aria-hidden="true">
-      <template x-for="i in 4" :key="i">
-        <span class="size-4 rounded-full border-2 border-brand" :class="pin.length >= i ? 'bg-brand' : 'bg-transparent'"></span>
-      </template>
-    </div>
-    <p class="sr-only" aria-live="polite" x-text='{{ t.pin_progress | tojson }}.replace("{n}", pin.length)'></p>
-
-    {% if error %}<p class="mt-4 text-center text-body text-danger" role="alert">{{ error }}</p>{% endif %}
-
-    <div class="mt-6 grid grid-cols-3 gap-3">
-      {% for d in ["1", "2", "3", "4", "5", "6", "7", "8", "9"] %}
-      <button type="button" @click="press('{{ d }}')" class="num min-h-16 rounded-card border border-border bg-surface text-h1 font-semibold active:bg-brand-soft">{{ d }}</button>
-      {% endfor %}
-      <span></span>
-      <button type="button" @click="press('0')" class="num min-h-16 rounded-card border border-border bg-surface text-h1 font-semibold active:bg-brand-soft">0</button>
-      <button type="button" @click="pin = pin.slice(0, -1)" class="flex min-h-16 flex-col items-center justify-center rounded-card text-caption text-text-muted">
-        {{ icon("delete") }}{{ t.pin_delete }}
-      </button>
-    </div>
-  </form>
+  {{ pin_pad("/unlock", error) }}
 
   <form method="post" action="/settings/logout" class="mt-8">
     <button type="submit" class="min-h-12 px-4 text-label font-medium text-brand">{{ t.pin_forgot }}</button>

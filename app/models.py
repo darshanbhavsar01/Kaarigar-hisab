@@ -30,36 +30,24 @@ def utcnow() -> dt.datetime:
 
 
 class Account(SQLModel, table=True):
-    """A person who logs in with a verified phone number. One phone has one role: her
-    book (worker), the contractor portal, or admin. Demo books have no account."""
+    """A person who logs in with a phone number and a 4-digit PIN. One phone has one
+    role: her book (worker), the contractor portal, or admin. Demo books have no account."""
 
     id: int | None = Field(default=None, primary_key=True)
     phone: str = Field(index=True, unique=True)  # +91XXXXXXXXXX
-    # "" until the profile step after the first login | worker | contractor | admin
+    # "" until the profile step after sign-up | worker | contractor | admin
     role: str = ""
     name: str = ""
     language: str = "hinglish"
     status: str = "active"  # active | suspended
-    consent_at: dt.datetime | None = None  # saw the privacy notice and asked for a code
+    consent_at: dt.datetime | None = None  # saw the privacy notice when signing up
     created_at: dt.datetime = Field(default_factory=utcnow)
     last_login_at: dt.datetime | None = None
-
-
-class OtpChallenge(SQLModel, table=True):
-    """One login code sent. Rows also drive the per-phone, per-IP and daily send limits."""
-
-    id: int | None = Field(default=None, primary_key=True)
-    phone: str = Field(index=True)
-    channel: str  # whatsapp | sms
-    provider: str  # console | twilio
-    # HMAC of the code when we made it; None when the provider keeps the code (Twilio).
-    code_hash: str | None = None
-    status: str = "sent"  # sent | verified | failed (not sent) | locked (too many tries)
-    attempts: int = 0
-    ip: str = Field(default="", index=True)
-    created_at: dt.datetime = Field(default_factory=utcnow, index=True)
-    expires_at: dt.datetime
-    verified_at: dt.datetime | None = None
+    # Login PIN (PBKDF2). Wrong tries are counted here, not in memory, so the lockout
+    # holds across restarts and Cloud Run instances.
+    pin_hash: str | None = None
+    pin_failures: int = Field(default=0, sa_column_kwargs={"server_default": "0"})
+    pin_locked_until: dt.datetime | None = None
 
 
 class AuthSession(SQLModel, table=True):
