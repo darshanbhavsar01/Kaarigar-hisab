@@ -16,6 +16,7 @@ from app.i18n.numbers import format_inr
 from app.ledger import engine as le
 from app.ledger import munim
 from app.ledger import orders as lo
+from app.schemas import AlertView, MunimStrip
 from app.services import speech
 from app.services.karkhana_view import (
     OrderSummary,
@@ -89,6 +90,33 @@ def _her_lines(
     if settled:
         lines.append(s["brief_settled"].format(names=", ".join(settled[:2])))
     return lines
+
+
+def munim_strip(
+    ledgers: list[ContractorLedger], alerts: list[AlertView], t: Strings, today: dt.date
+) -> MunimStrip | None:
+    """One line for the strip on her Home ("Rameshbhai ke paas ₹640 baaki. 2 baatein
+    dhyan dijiye."). Spoken, it goes on to read each alert, so she hears what they are."""
+    if not ledgers:
+        return None
+    ts = speech_strings(t)
+    line = _strip_line(ledgers, len(alerts), t, format_inr, today)
+    said = _strip_line(ledgers, len(alerts), ts, lambda a: speech.money(a, ts), today)
+    return MunimStrip(line, " ".join([said, *(a.speech for a in alerts if a.speech)]))
+
+
+def _strip_line(
+    ledgers: list[ContractorLedger], n_alerts: int, s: Strings, money: Money, today: dt.date
+) -> str:
+    dues, _ = _her_facts(ledgers, today)
+    parts = []
+    if dues:  # the one who owes her most; the money card below shows the total
+        parts.append(s["munim_due_line"].format(name=dues[0].name, amount=money(dues[0].amount)))
+    if n_alerts == 1:
+        parts.append(s["munim_alerts_one"])
+    elif n_alerts > 1:
+        parts.append(s["munim_alerts_many"].format(n=n_alerts))
+    return " ".join(parts) or s["munim_clear"]
 
 
 # His book: orders in trouble, who is holding their pieces, then lena / dena.

@@ -2,6 +2,6 @@
 {# Shown once after a save (?saved=1); hides itself after 3 seconds. #}
 <div x-data="{ show: true }" x-init="setTimeout(() => show = false, 3000)" x-show="show"
      x-transition.opacity.duration.200ms role="status"
-     class="fixed inset-x-0 bottom-48 z-20 mx-auto flex w-fit items-center gap-2 rounded-full bg-text px-5 py-3 text-label font-medium text-white">
+     class="fixed inset-x-0 bottom-48 z-40 mx-auto flex w-fit items-center gap-2 rounded-full bg-text px-5 py-3 text-label font-medium text-white">
   <span class="text-success-soft">{{ icon("check", "size-5") }}</span>{{ toast_text or t.saved }}
 </div>

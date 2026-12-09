@@ -189,7 +189,17 @@ mila. Ismein se 30 Sunita ko diye 150 rupiya, 20 Farida ko 150 rupiya." ->
 """
 
 
-def build_system_prompt(contractors: list[str], items: list[str], mode: str = "karigar") -> str:
+HINTS = {
+    "material_received": "material_received (she took new work home)",
+    "work_returned": "work_returned (she gave finished pieces back)",
+    "payment": "payment (she got money)",
+    "rejected": "rejected (pieces were rejected)",
+}
+
+
+def build_system_prompt(
+    contractors: list[str], items: list[str], mode: str = "karigar", hint: str = ""
+) -> str:
     """Known names help spelling, but the model must still only use what was said."""
     who = "His karigars and buyers" if mode == "karkhana" else "Her contractors"
     lines = []
@@ -197,6 +207,12 @@ def build_system_prompt(contractors: list[str], items: list[str], mode: str = "k
         lines.append(f"{who} (spell names like this if one is said): {', '.join(contractors)}")
     if items:
         lines.append(f"Items: {', '.join(items)}")
+    if hint in HINTS:
+        lines.append(
+            f"She tapped the picture for {HINTS[hint]} before speaking. Use it only to choose "
+            "the event type when her words fit it; every number and name still comes from "
+            "her words alone, and if her words say a different event, follow her words."
+        )
     context = ("\n" + "\n".join(lines) + "\n") if lines else ""
     prompt = SYSTEM_PROMPT.format(context=context)
     return prompt + KARKHANA_PROMPT if mode == "karkhana" else prompt

@@ -24,9 +24,10 @@ class AIKeyMissing(ExtractionFailed):
 
 
 def extract(
-    text: str, contractors: list[str], items: list[str], mode: str = "karigar"
+    text: str, contractors: list[str], items: list[str], mode: str = "karigar", hint: str = ""
 ) -> ParsedActions:
-    system = build_system_prompt(contractors, items, mode)
+    """`hint`: the event picture she tapped before speaking (it only helps, see prompts)."""
+    system = build_system_prompt(contractors, items, mode, hint)
     try:
         return get_chain().generate(system, text[:MAX_TEXT], ParsedActions)
     except NoProviderConfigured as exc:

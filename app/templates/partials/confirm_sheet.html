@@ -1,66 +1,83 @@
-{% from "partials/ui.html" import icon, alert_banner, suno, you_said %}
+{% from "partials/ui.html" import icon, alert_banner, suno, you_said, avatar, event_icon, event_tone %}
 {# Confirm sheet: nothing is saved until "Haan, sahi hai" ("Sab sahi hai" for several
-   actions). Each action is a card; with several, each card has a "keep" tick she can
-   clear to leave that one out. "Badlo" closes the sheet and puts her sentence back in
-   the composer so she can correct it. #}
+   actions). The read-back plays as the sheet opens (it follows her tap) and is shown in
+   the indigo strip with a replay button.
+   - "Nahi, phir se boliye" closes the sheet and opens the Listening screen again with the
+     same event hint; nothing is saved.
+   - "Haath se badlo" puts her sentence in the text box to correct it by hand.
+   With several actions, each card has a "keep" tick she can clear to leave one out.
+   The "200 -> 140" line comes from the ledger (app/services/confirm_view._preview). #}
 {% set tones = {"success": "text-success", "warning": "text-warning", "danger": "text-danger"} %}
+{% set her_kinds = ["material_received", "work_returned", "rejected", "payment"] %}
 <div id="sheet-root" hx-swap-oob="true">
 <div x-data="{ open: true }" x-show="open"
      class="fixed inset-0 z-30 flex items-end justify-center bg-text/40"
      role="dialog" aria-modal="true" aria-labelledby="confirm-title">
   <form hx-post="/compose/confirm" hx-target="#compose-result" hx-disabled-elt="find button"
-        class="max-h-[90vh] w-full max-w-[480px] overflow-y-auto rounded-t-[20px] bg-surface p-5 pb-6 shadow-[0_-8px_32px_rgba(28,27,26,0.16)]">
+        class="max-h-[92vh] w-full max-w-[480px] overflow-y-auto rounded-t-[20px] bg-surface pb-6 shadow-[0_-8px_32px_rgba(28,27,26,0.16)]">
     <input type="hidden" name="token" value="{{ c.token }}">
-    <div class="flex items-center justify-between gap-3">
-      <div class="flex items-center gap-2 text-brand">
-        {% if c.multi %}
-        {{ icon("file-text") }}
-        <h2 id="confirm-title" class="text-h2 font-semibold">{{ t.stack_title.format(n=c.cards | length) }}</h2>
-        {% else %}
-        {{ icon(c.cards[0].icon) }}
-        <h2 id="confirm-title" class="text-h2 font-semibold">{{ c.cards[0].title }}</h2>
-        {% endif %}
-      </div>
-      {# Read-back plays once when the sheet opens (she just tapped Send, so audio may play). #}
-      {{ suno(c.speech, t, autoplay=true) }}
+    <div class="flex items-center gap-3 rounded-t-[20px] bg-brand py-2 pl-4 pr-2 text-white">
+      <span class="text-white/80">{{ icon("volume-2", "size-5") }}</span>
+      <p class="flex-1 text-label leading-snug">{{ c.readback }}</p>
+      {{ suno(c.speech, t, autoplay=true, compact=true, look="dark") }}
     </div>
 
+    <div class="px-5">
+    {% if c.multi %}
+    <h2 id="confirm-title" class="mt-4 flex items-center gap-2 text-h2 font-semibold text-brand">{{ icon("file-text") }}{{ t.stack_title.format(n=c.cards | length) }}</h2>
+    {% endif %}
     {{ you_said(heard, t) }}
     {% if c.note %}<p role="note" class="mt-3 rounded-card bg-warning-soft px-4 py-2 text-label">{{ c.note }}</p>{% endif %}
 
     {% for card in c.cards %}
-    <article class="{{ 'mt-4 rounded-card border border-border p-4 has-[.keep:not(:checked)]:opacity-50' if c.multi else '' }}">
-      {% if c.multi %}
+    {% set hers = card.kind in her_kinds %}
+    <article class="{{ 'mt-4 rounded-card border border-border p-4 has-[.keep:not(:checked)]:opacity-50' if c.multi else 'mt-4' }}">
       <div class="flex items-center justify-between gap-3">
-        <p class="flex items-center gap-2 text-label font-semibold text-brand">
-          {{ icon(card.icon, "size-5") }}<span class="num text-text-muted">{{ card.step }}</span>{{ card.title }}
+        <p {% if not c.multi %}id="confirm-title"{% endif %} class="flex items-center gap-2 text-h2 font-semibold {{ event_tone(card.kind) if hers else 'text-brand' }}">
+          {% if hers %}{{ event_icon(card.kind, "size-7") }}{% else %}{{ icon(card.icon, "size-7") }}{% endif %}
+          {% if card.step %}<span class="num text-label text-text-muted">{{ card.step }}</span>{% endif %}{{ card.title }}
         </p>
+        {% if c.multi %}
         <label class="-my-2 flex min-h-12 items-center gap-2 text-label">
           <input type="checkbox" name="keep" value="{{ card.slot }}" checked class="keep size-6 accent-[var(--color-brand)]">
           {{ t.keep_action }}
         </label>
+        {% endif %}
       </div>
-      {% endif %}
-      <p class="{{ 'mt-2' if c.multi else 'mt-4' }} flex flex-wrap items-center gap-2 text-h1 font-semibold">
-        {{ card.contractor }}
-        {% if card.contractor_new %}<span class="rounded-full bg-brand-soft px-3 py-0.5 text-caption font-medium text-brand">{{ t.new_contractor }}</span>{% endif %}
-      </p>
-      {% if card.depends_note %}<p class="text-caption text-text-muted">{{ card.depends_note }}</p>{% endif %}
-      {% if card.batch_line %}<p class="text-label text-text-muted">{{ card.batch_line }}</p>{% endif %}
-      {% if card.date_label %}<p class="mt-1 inline-flex rounded-full bg-warning-soft px-3 py-0.5 text-label font-medium text-warning">{{ t.label_date }}: {{ card.date_label }}</p>{% endif %}
 
-      <ul class="mt-3 space-y-3">
+      <div class="mt-3 flex items-center gap-3">
+        {{ avatar(card.contractor_id, card.contractor, "size-11 text-h2") }}
+        <div class="min-w-0">
+          <p class="flex flex-wrap items-center gap-2 text-h2 font-semibold">
+            {{ card.contractor }}
+            {% if card.contractor_new %}<span class="rounded-full bg-brand-soft px-3 py-0.5 text-caption font-medium text-brand">{{ t.new_contractor }}</span>{% endif %}
+          </p>
+          {% if card.batch_line %}<p class="text-label text-text-muted">{{ card.batch_line }}</p>{% endif %}
+        </div>
+      </div>
+      {% if card.depends_note %}<p class="mt-1 text-caption text-text-muted">{{ card.depends_note }}</p>{% endif %}
+      {% if card.date_label %}<p class="mt-2 inline-flex rounded-full bg-warning-soft px-3 py-0.5 text-label font-medium text-warning">{{ t.label_date }}: {{ card.date_label }}</p>{% endif %}
+
+      <ul class="mt-3 space-y-2">
         {% for row in card.rows %}
+        {% set key = loop.first and hers %}
         <li class="rounded-card bg-bg px-4 py-3">
           <p class="flex flex-wrap items-baseline gap-x-3">
-            <span class="num text-display {{ tones.get(row.tone, '') }}">{{ row.value }}</span>
-            <span class="text-h2 text-text-muted">{{ row.label }}</span>
+            <span class="num {{ 'text-hero' if key else 'text-display' }} {{ tones.get(row.tone or ('success' if key else ''), '') }}">{{ row.value }}</span>
+            <span class="text-h2 {{ 'font-semibold' if key else 'text-text-muted' }}">{{ row.label }}</span>
             {% if row.badge %}<span class="rounded-full bg-warning-soft px-3 py-0.5 text-caption font-medium text-warning">{{ row.badge }}</span>{% endif %}
           </p>
           {% if row.note %}<p class="text-label text-text-muted">{{ row.note }}</p>{% endif %}
         </li>
         {% endfor %}
       </ul>
+
+      {% if card.preview_label %}
+      <p class="mt-2 flex items-center justify-between gap-3 rounded-card border border-border px-4 py-2 text-body">
+        <span class="text-text-muted">{{ card.preview_label }}</span>
+        <span class="num font-semibold">{{ card.preview_before }} <span class="text-text-muted">→</span> {{ card.preview_after }}</span>
+      </p>
+      {% endif %}
 
       {% if card.alerts %}
       <ul class="mt-3 space-y-3">{% for alert in card.alerts %}<li>{{ alert_banner(alert, t) }}</li>{% endfor %}</ul>
@@ -75,15 +92,19 @@
     </article>
     {% endfor %}
 
-    <button type="submit" class="mt-5 inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-btn bg-brand text-h2 font-semibold text-white disabled:opacity-70">
+    <p class="mt-5 text-center text-label text-text-muted">{{ t.confirm_only_after }}</p>
+    <button type="submit" class="mt-2 inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-btn bg-success text-h2 font-semibold text-white disabled:opacity-70">
       {{ icon("check") }}{{ t.confirm_all if c.multi else t.confirm_yes }}
     </button>
-    {# Close the sheet and refill the composer with her sentence for editing. #}
-    <button type="button" data-text="{{ c.edit_text }}"
-            @click="open = false; const box = document.getElementById('composer-text'); box.value = $el.dataset.text; box.focus()"
-            class="mt-3 min-h-12 w-full rounded-btn text-label font-medium text-text-muted">
-      {{ t.confirm_edit }}
+    <button type="button" @click="open = false; $dispatch('listen', '{{ c.cards[0].kind }}')"
+            class="mt-3 inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-btn border-2 border-brand text-h2 font-semibold text-brand">
+      {{ icon("mic") }}{{ t.confirm_redo }}
     </button>
+    <button type="button" data-text="{{ c.edit_text }}" @click="open = false; $dispatch('type', $el.dataset.text)"
+            class="mt-2 min-h-12 w-full rounded-btn text-label font-medium text-text-muted underline underline-offset-4">
+      {{ t.confirm_by_hand }}
+    </button>
+    </div>
   </form>
 </div>
 </div>

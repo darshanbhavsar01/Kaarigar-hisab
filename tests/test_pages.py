@@ -50,10 +50,11 @@ def test_onboarding_rejects_blank_name_and_bad_language(client: TestClient) -> N
 def test_demo_home_shows_total_due_and_alerts(demo_client: TestClient) -> None:
     html = demo_client.get("/").text
     assert "Namaste, Sunita ben" in html
-    assert "Kul baaki" in html
+    assert "Aapke baaki paise" in html
     assert "₹640" in html
-    assert "20 reject piece ka maal wapas nahi mila" in html
-    assert "bhaav ₹3.00 se ₹2.50 ho gaya" in html
+    # Home shows each alert as one short line; the full sentence is on the sheth's page.
+    assert "Rameshbhai: 20 reject piece ka maal nahi mila" in html
+    assert "Rameshbhai: bhaav ghata ₹3.00 → ₹2.50" in html
 
 
 def test_contractors_page_and_htmx_search(demo_client: TestClient) -> None:
@@ -68,8 +69,10 @@ def test_contractors_page_and_htmx_search(demo_client: TestClient) -> None:
 
 def test_contractor_detail_page(demo_client: TestClient) -> None:
     html = demo_client.get("/contractors/1").text
-    for expected in ("₹640", "₹1,340", "₹700", "₹2.50", "bhaav ₹3.00 se ₹2.50", "4.7%"):
+    for expected in ("₹640 dene baaki", "₹1,340", "₹700", "₹2.50", "Rate ghata: ₹3.00 → ₹2.50",
+                     "20 reject piece ka maal abhi wapas nahi mila"):  # fmt: skip
         assert expected in html
+    assert "4.7%" not in html  # her side shows counts, never a rejection percentage
     assert demo_client.get("/contractors/999").status_code == 404
 
 
@@ -80,9 +83,9 @@ def test_earnings_and_settings_pages(demo_client: TestClient) -> None:
 
 def test_switch_language_to_gujarati(demo_client: TestClient) -> None:
     demo_client.post("/settings/language", data={"lang": "gu"})
-    assert "કુલ બાકી" in demo_client.get("/").text
+    assert "તમારા બાકી પૈસા" in demo_client.get("/").text
     demo_client.post("/settings/language", data={"lang": "klingon"})
-    assert "કુલ બાકી" in demo_client.get("/").text
+    assert "તમારા બાકી પૈસા" in demo_client.get("/").text
 
 
 def test_logout_forgets_worker(demo_client: TestClient) -> None:

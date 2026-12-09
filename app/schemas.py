@@ -112,6 +112,7 @@ class AlertView:
     batch_id: int | None = None
     speech: str = ""  # same alert in the speech language, for "Suno"
     kind: str = ""  # RateCut | UnreturnedMaterial | HighRejection
+    short: str = ""  # one short line for her Home: name and the fact, no percentage
 
 
 @dataclass(frozen=True)
@@ -128,6 +129,13 @@ class BatchRow:
     # Widths (percent of pieces_in) for the returned / rejected / pending bar segments.
     bar: tuple[int, int, int]
     alert_severity: str | None = None
+    material_out: int = 0  # rejected pieces whose material she has not got back
+    rate_cut: tuple[Decimal, Decimal] | None = None  # (previous rate, this rate)
+
+    @property
+    def settled(self) -> bool:
+        """Nothing left at home and nothing to flag: shown as one short row."""
+        return self.pending == 0 and self.alert_severity is None
 
 
 @dataclass(frozen=True)
@@ -149,6 +157,7 @@ class ContractorCard:
     due: Decimal
     status: Status
     speech: str = ""
+    rejected: int = 0  # rejected pieces (her side shows counts, not a percentage)
 
 
 @dataclass(frozen=True)
@@ -158,6 +167,7 @@ class ContractorDetail:
     alerts: list[AlertView]
     batches: list[BatchRow]
     payments: list[PaymentRow]
+    speech: str = ""  # the whole hisaab with this contractor, alerts included
 
 
 @dataclass(frozen=True)
@@ -177,6 +187,15 @@ class HomeView:
     alerts: list[AlertView] = field(default_factory=list)
     recent: list[ActivityRow] = field(default_factory=list)
     speech: str = ""
+    dues: list[ContractorCard] = field(default_factory=list)  # who owes her, biggest first
+
+
+@dataclass(frozen=True)
+class MunimStrip:
+    """Top of her Home: one line from Aaj Ka Munim, and what it says aloud."""
+
+    line: str
+    speech: str
 
 
 @dataclass(frozen=True)
@@ -216,6 +235,12 @@ class ConfirmCard:
     deduction_question: bool
     date_label: str | None = None  # only when it is not today
     depends_note: str | None = None  # "saved only with entry 1"
+    kind: str = ""  # event type, for the picture and "say it again" with the same hint
+    contractor_id: int = 0  # for the avatar colour; placeholder (< 0) when new
+    # What saving would change, from the ledger: "Pieces at home 200 -> 140".
+    preview_label: str | None = None
+    preview_before: str = ""
+    preview_after: str = ""
 
 
 @dataclass(frozen=True)
@@ -225,6 +250,7 @@ class ConfirmView:
     edit_text: str
     speech: str = ""
     note: str | None = None  # e.g. her question in the same sentence was not answered
+    readback: str = ""  # the read-back in her display language, shown in the strip
 
     @property
     def multi(self) -> bool:

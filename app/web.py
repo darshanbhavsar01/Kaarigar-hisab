@@ -15,7 +15,7 @@ from app.auth import sessions as auth_sessions
 from app.auth.phones import display_phone
 from app.config import get_settings
 from app.db import DbSession
-from app.i18n import HTML_LANG, format_date, get_strings, speech_lang
+from app.i18n import HTML_LANG, LANGUAGES, format_date, get_strings, speech_lang
 from app.i18n.numbers import format_inr, format_percent
 from app.models import Account, Worker, utcnow
 
@@ -75,6 +75,8 @@ templates.env.globals["voice_ready"] = voice_ready
 templates.env.globals["in_app_mic"] = in_app_mic
 templates.env.globals["speech_lang"] = speech_lang
 templates.env.globals["display_phone"] = display_phone
+# "Wispr Flow · ગુજરાતી" on the Listening screen: each language in its own script.
+templates.env.globals["language_name"] = lambda code: dict(LANGUAGES).get(code, code)
 
 # Demo books only (and books made before phone login, until they log in once).
 COOKIE = "kh_worker"

@@ -142,16 +142,46 @@ def test_his_brief_by_delivery_day(
     assert b is not None and b.lines[0] == line
 
 
-def test_brief_plays_by_itself_once_a_day(demo_client: TestClient) -> None:
-    first = demo_client.get("/")
+def test_his_brief_plays_by_itself_once_a_day(client: TestClient) -> None:
+    first = client.post("/onboarding/demo", data={"who": "karkhana"})  # lands on Home
     section = first.text.split('id="brief"')[1].split("</section>")[0]
-    assert "x-init" in section and "Rameshbhai ke ₹640 baaki hain" in section
+    assert "x-init" in section
     assert f"brief_day={TODAY.isoformat()}" in first.headers["set-cookie"]
-    again = demo_client.get("/").text.split('id="brief"')[1].split("</section>")[0]
-    assert "x-init" not in again and "Suno" in again
+    again = client.get("/").text.split('id="brief"')[1].split("</section>")[0]
+    assert "x-init" not in again and get_strings("en")["listen"] in again
     assert brief.should_autoplay(None, TODAY)
     assert not brief.should_autoplay(TODAY.isoformat(), TODAY)
     assert brief.should_autoplay((TODAY - dt.timedelta(days=1)).isoformat(), TODAY)
+
+
+def strip_of(client: TestClient) -> str:
+    return client.get("/").text.split('id="munim"')[1].split("</section>")[0]
+
+
+def test_her_munim_speaks_on_first_tap_only_if_turned_on(demo_client: TestClient) -> None:
+    strip = strip_of(demo_client)
+    assert "Rameshbhai ke paas ₹640 baaki." in strip and "2 baatein dhyan dijiye." in strip
+    # The demo has it on: it waits for her first tap (never plays on load), skips taps on
+    # the mic (data-quiet), and speaks at most once a day on this phone.
+    assert "pointerup" in strip and "[data-quiet]" in strip and TODAY.isoformat() in strip
+    assert "$nextTick(() => $el.click())" not in strip
+    demo_client.post("/settings/munim-voice", data={"on": "no"})
+    off = strip_of(demo_client)
+    assert "pointerup" not in off and "/tts?key=" in off  # still plays when she taps it
+    demo_client.post("/settings/munim-voice", data={"on": "yes"})
+    assert "pointerup" in strip_of(demo_client)
+
+
+def test_new_worker_munim_is_quiet_by_default(client: TestClient, session: Session) -> None:
+    from tests.auth_helpers import login
+
+    login(client)
+    home = client.post("/onboarding", data={"lang": "hinglish", "name": "Meena",
+                                            "sheth": "Kantaben"}).text  # fmt: skip
+    worker = session.exec(select(Worker).where(Worker.name == "Meena")).one()
+    assert worker.munim_autospeak is False
+    strip = home.split('id="munim"')[1].split("</section>")[0]
+    assert "Sab hisaab saaf hai." in strip and "pointerup" not in strip
 
 
 # --- Vasooli queue ---

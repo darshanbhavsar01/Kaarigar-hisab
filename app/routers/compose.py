@@ -23,7 +23,7 @@ from app.ai.vision import (
 )
 from app.config import get_settings
 from app.db import DbSession
-from app.i18n import get_strings
+from app.i18n import get_strings, speech_strings
 from app.ledger.engine import LedgerError
 from app.models import VoiceLog, Worker
 from app.schemas import MAX_ACTIONS, ParsedActions, ParsedEvent
@@ -87,16 +87,20 @@ def _record(
 
 def _render_outcome(
     request: Request, worker: Worker, current: Stack, ledgers: list[ContractorLedger],
-    heard: str = "",
+    heard: str = "", unclear: bool = False,
 ) -> HTMLResponse:  # fmt: skip
-    """One question (with "2 / 3" when several actions), the confirm sheet, or a notice."""
+    """One question (with "2 / 3" when several actions), the confirm sheet, or a notice.
+    `unclear`: her last answer had no clear number, so the same question comes again."""
     t, lang = get_strings(worker.language), worker.language
     match stack.resolve_stack(current, ledgers, t):
         case stack.StackAsk(ask=ask, index=i, total=n):
             asking = current.model_copy(update={"asking": i, "asking_field": ask.field})
             step = t["ask_step"].format(i=i + 1, n=n) if n > 1 else ""
             return render(request, "partials/compose_ask.html", lang, ask=ask, step=step,
-                          draft=tokens.sign_stack(asking), heard=heard)  # fmt: skip
+                          draft=tokens.sign_stack(asking), heard=heard or current.text,
+                          kind=current.drafts[i].event.event_type, unclear=unclear,
+                          spoken=_spoken_question(current, ledgers, t, ask.question),
+                          numeric=ask.field in stack.NUMERIC_FIELDS)  # fmt: skip
         case stack.StackReady(steps=steps, final=final):
             pending = PendingStack(log_id=current.log_id, items=[s.pending for s in steps])
             note = _sheet_note(current, t)
@@ -106,6 +110,17 @@ def _render_outcome(
         case compose.Notice() as notice:
             return render(request, "partials/compose_notice.html", lang, text=notice.text,
                           severity=notice.severity)  # fmt: skip
+
+
+def _spoken_question(
+    current: Stack, ledgers: list[ContractorLedger], t: dict[str, str], shown: str
+) -> str:
+    """The same question in the voice's language (Hinglish is spoken from Hindi)."""
+    ts = speech_strings(t)
+    if ts["_lang"] == t["_lang"]:
+        return shown
+    again = stack.resolve_stack(current, ledgers, ts)
+    return again.ask.question if isinstance(again, stack.StackAsk) else shown
 
 
 def _sheet_note(current: Stack, t: dict[str, str]) -> str | None:
@@ -121,7 +136,7 @@ def _names_items(ledgers: list[ContractorLedger]) -> tuple[list[str], list[str]]
 
 def _process(
     request: Request, worker: Worker, session: DbSession, extractor: Extractor, text: str,
-    draft: str, heard: Heard,
+    draft: str, heard: Heard, hint: str = "",
 ) -> HTMLResponse:  # fmt: skip
     """One sentence, typed, dictated or transcribed, through the same pipeline."""
     previous = tokens.read_stack(draft) if draft else None
@@ -138,6 +153,8 @@ def _process(
         # Only karkhana mode passes `mode`, so simple extractors (and test fakes) that
         # take (text, names, items) keep working for her book.
         extra = {"mode": "karkhana"} if worker.mode == "karkhana" else {}
+        if hint in EVENT_TYPES and worker.mode != "karkhana":
+            extra["hint"] = hint  # the picture she tapped; passed only when there is one
         parsed = ParsedActions.of(extractor(full, *_names_items(ledgers), **extra))
     except AIKeyMissing:
         _record(session, worker, full, None, heard)
@@ -181,11 +198,37 @@ def _start(
 def submit(
     request: Request, worker: CurrentWorker, session: DbSession, extractor: ExtractorDep,
     text: Annotated[str, Form()] = "", draft: Annotated[str, Form()] = "",
+    hint: Annotated[str, Form()] = "",
 ) -> HTMLResponse:  # fmt: skip
+    """`hint`: the event picture tapped before speaking (Listening screen), if any."""
     text = text.strip()
     if not text:
         return _notice(request, worker, "err_empty")
-    return _process(request, worker, session, extractor, text, draft, Heard())
+    return _process(request, worker, session, extractor, text, draft, Heard(), hint)
+
+
+@router.post("/reply", response_class=HTMLResponse)
+def reply(
+    request: Request, worker: CurrentWorker, session: DbSession, extractor: ExtractorDep,
+    draft: Annotated[str, Form()], pad: Annotated[str, Form()] = "",
+    said: Annotated[str, Form()] = "",
+) -> HTMLResponse:  # fmt: skip
+    """Her answer on the Ask screen: digits from the number pad, or what she said.
+    A number is read here in Python, never by the AI; no clear number asks again."""
+    current = tokens.read_stack(draft)
+    if current is None:
+        return _notice(request, worker, "err_expired", "warning")
+    text = (pad or said).strip()
+    ledgers = load_ledgers(session, _wid(worker))
+    if current.asking_field not in stack.NUMERIC_FIELDS:
+        if not text:
+            return _render_outcome(request, worker, current, ledgers)
+        return _process(request, worker, session, extractor, text, draft, Heard())
+    t = get_strings(worker.language)
+    updated = stack.typed_answer(current, text, ledgers, t, dt.date.today())
+    if updated is None:
+        return _render_outcome(request, worker, current, ledgers, unclear=True)
+    return _render_outcome(request, worker, updated, ledgers)
 
 
 def _read_audio(audio: UploadFile) -> bytes | None:

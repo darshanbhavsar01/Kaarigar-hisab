@@ -18,6 +18,7 @@ from app.services import (
     dictionary,
     karkhana_view,
     ledger_view,
+    names,
     sharing,
     trust_view,
     upi,
@@ -40,23 +41,37 @@ def home(request: Request, worker: CurrentWorker, session: DbSession) -> HTMLRes
     t, today = get_strings(worker.language), dt.date.today()
     trust = trust_view.home_trust(session, _wid(worker), t)
     ledgers = ledger_view.load_ledgers(session, _wid(worker))
-    morning = brief.build(worker.mode, ledgers, t, today)
-    played = request.cookies.get(brief.COOKIE)
-    autoplay = morning is not None and brief.should_autoplay(played, today)
     to_chase = len(vasooli.queue(session, worker, t, lambda pid: pid, utcnow()))
-    common = {"nav": "home", "trust": trust, "today": today, "brief": morning,
-              "autoplay": autoplay, "to_chase": to_chase}  # fmt: skip
+    common = {"nav": "home", "trust": trust, "today": today, "to_chase": to_chase}
     if worker.mode == "karkhana":
-        view = karkhana_view.karkhana_home(ledgers, worker.name, t, today)
-        response = render(request, "pages/karkhana_home.html", worker.language, view=view, **common)
+        response = _karkhana_home(request, worker, ledgers, t, today, common)
     else:
-        view = ledger_view.home_view(session, _wid(worker), worker.name, t)
-        response = render(request, "pages/home.html", worker.language, view=view, **common)
+        mine = names.localized(ledgers, worker.language)
+        shown = names.worker_name(worker, worker.language)
+        view = ledger_view.home_view(session, _wid(worker), shown, t, mine)
+        strip = brief.munim_strip(mine, view.alerts, t, today)
+        # The strip speaks on her first tap of the day only if she turned that on
+        # (Settings); the browser remembers the day it last spoke.
+        response = render(request, "pages/home.html", worker.language, view=view, strip=strip,
+                          autospeak=worker.munim_autospeak, **common)  # fmt: skip
+    # The reply toast shows once; the reply stays in the list below.
+    sharing.mark_replies_seen(session, trust.unseen)
+    return response
+
+
+def _karkhana_home(
+    request: Request, worker: Worker, ledgers: list[ledger_view.ContractorLedger],
+    t: dict[str, str], today: dt.date, common: dict,
+) -> HTMLResponse:  # fmt: skip
+    morning = brief.build(worker.mode, ledgers, t, today)
+    autoplay = morning is not None and brief.should_autoplay(request.cookies.get(brief.COOKIE),
+                                                             today)  # fmt: skip
+    view = karkhana_view.karkhana_home(ledgers, worker.name, t, today)
+    response = render(request, "pages/karkhana_home.html", worker.language, view=view,
+                      brief=morning, autoplay=autoplay, **common)  # fmt: skip
     if autoplay:
         response.set_cookie(brief.COOKIE, today.isoformat(), max_age=2 * 86400, httponly=True,
                             samesite="lax")  # fmt: skip
-    # The reply toast shows once; the reply stays in the list below.
-    sharing.mark_replies_seen(session, trust.unseen)
     return response
 
 
@@ -242,6 +257,17 @@ def set_upi(
     session.add(worker)
     session.commit()
     return RedirectResponse("/settings?upi=saved", status_code=303)
+
+
+@router.post("/settings/munim-voice")
+def set_munim_voice(
+    worker: CurrentWorker, session: DbSession, on: Annotated[str, Form()] = ""
+) -> RedirectResponse:
+    """Whether the munim reads her dues aloud on her first tap of the day."""
+    worker.munim_autospeak = on == "yes"
+    session.add(worker)
+    session.commit()
+    return RedirectResponse("/settings", status_code=303)
 
 
 @router.post("/settings/mode")

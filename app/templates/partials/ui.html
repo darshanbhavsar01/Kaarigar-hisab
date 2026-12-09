@@ -25,22 +25,62 @@
 {% endif %}
 {%- endmacro %}
 
-{% macro suno(text, t, autoplay=false, cls="") -%}
+{% macro suno(text, t, autoplay=false, cls="", compact=false, first_tap=false, day="", look="button", voice="") -%}
 {% if text and not voice_ready() %}
 <span role="note" class="inline-flex min-h-12 shrink-0 items-center gap-2 rounded-btn border border-dashed border-border px-4 text-caption text-text-muted {{ cls }}">
-  {{ icon("volume-2", "size-5") }}{{ t.voice_key_missing }}
+  {{ icon("volume-2", "size-5") }}<span class="{{ 'sr-only' if compact }}">{{ t.voice_key_missing }}</span>
 </span>
 {% elif text %}
-{% set src = "/tts?key=" ~ tts_key(text, speech_lang(t._lang)) %}
-{# Plays the spoken version; "playing" only styles the button while audio runs. #}
-<button type="button" x-data="{ playing: false }" :aria-pressed="playing"
-        @click="const a = new Audio('{{ src }}'); playing = true; a.onended = a.onerror = () => playing = false; a.play().catch(() => playing = false)"
+{# voice: speak in another language than the page (the language buttons). #}
+{% set src = "/tts?key=" ~ tts_key(text, speech_lang(voice or t._lang)) %}
+{# Play / pause. One voice at a time: starting one pauses any other (window.khAudio).
+   autoplay: right after her tap (confirm sheet, ask screen).
+   first_tap: waits for her first tap anywhere on the page (browsers block sound before
+   one), skipping taps on [data-quiet] (the mic, so it never talks over dictation); with
+   `day`, at most once a day on this phone (remembered in localStorage).
+   look: "button" (bordered), "bare" (icon only, inside a coloured row), "dark" (on indigo). #}
+{% set looks = {"button": "border border-border bg-surface text-brand",
+                "bare": "text-text-muted", "dark": "border border-white/40 text-white"} %}
+<button type="button" x-data="{ playing: false, a: null }" :aria-pressed="playing"
+        aria-label="{{ t.listen }}"
+        @click="if (playing) { a.pause(); return } window.khAudio?.pause(); a = window.khAudio = new Audio('{{ src }}'); playing = true; a.onended = a.onerror = a.onpause = () => playing = false; a.play().catch(() => playing = false)"
         {% if autoplay %}x-init="$nextTick(() => $el.click())"{% endif %}
-        class="inline-flex min-h-12 shrink-0 items-center gap-2 rounded-btn border border-border bg-surface px-4 text-label font-medium text-brand {{ cls }}"
-        :class="playing && 'bg-brand-soft'">
-  {{ icon("volume-2", "size-5") }}{{ t.listen }}
+        {% if first_tap %}x-init="if (!'{{ day }}' || localStorage.getItem('kh_spoke') !== '{{ day }}') addEventListener('pointerup', (e) => { if (e.target.closest('[data-quiet]')) return; if ('{{ day }}') localStorage.setItem('kh_spoke', '{{ day }}'); $el.contains(e.target) || $el.click() }, { once: true })"{% endif %}
+        class="inline-flex min-h-12 {{ 'min-w-12 justify-center' if compact else 'px-4' }} shrink-0 items-center gap-2 rounded-btn text-label font-medium {{ looks[look] }} {{ cls }}"
+        :class="playing && '{{ 'bg-white/20' if look == 'dark' else 'bg-brand-soft' }}'">
+  <span x-show="!playing">{{ icon("volume-2", "size-5") }}</span>
+  <span x-show="playing" x-cloak>{{ icon("pause", "size-5") }}</span>
+  {% if not compact %}{{ t.listen }}{% endif %}
 </button>
 {% endif %}
+{%- endmacro %}
+
+{% macro avatar(id, name, size="size-12 text-h2") -%}
+{# Initial in a circle; the colour is fixed per contractor (by id) so she learns it. #}
+{% set tones = ["bg-av-1", "bg-av-2", "bg-av-3", "bg-av-4", "bg-av-5", "bg-av-6"] %}
+<span aria-hidden="true" class="inline-flex {{ size }} shrink-0 items-center justify-center rounded-full font-semibold text-white {{ tones[(id or 0) % 6] }}">{{ (name or "?")[:1] | upper }}</span>
+{%- endmacro %}
+
+{% macro event_icon(kind, cls="size-6") -%}
+{# One picture per event, the same on Home, Listening, Ask, Confirm and the history. #}
+{% set ico = {"material_received": "package", "received": "package", "work_returned": "undo-2",
+              "returned": "undo-2", "payment": "banknote", "rejected": "circle-x"}.get(kind, "mic") %}
+{{ icon(ico, cls) }}
+{%- endmacro %}
+
+{% macro event_tone(kind) -%}
+{{ {"payment": "text-success", "rejected": "text-danger"}.get(kind, "text-brand") }}
+{%- endmacro %}
+
+{% macro alert_line(alert, t) -%}
+{# One short line per alert on her Home: icon, text (opens the contractor), speaker. #}
+{% set soft = "bg-danger-soft" if alert.severity == "danger" else "bg-warning-soft" %}
+{% set ink = "text-danger" if alert.severity == "danger" else "text-warning" %}
+<div class="flex items-center gap-2 rounded-card {{ soft }} py-1 pl-3 pr-1" role="note">
+  <span class="{{ ink }}">{{ icon("circle-alert" if alert.severity == "danger" else "triangle-alert", "size-5") }}</span>
+  <a href="/contractors/{{ alert.contractor_id }}" class="flex min-h-12 flex-1 items-center py-1 text-label font-medium leading-snug">{{ alert.short or alert.text }}</a>
+  {{ suno(alert.speech, t, compact=true, look="bare") }}
+</div>
 {%- endmacro %}
 
 {% macro you_said(heard, t) -%}

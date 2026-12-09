@@ -1,15 +1,20 @@
 {% from "partials/ui.html" import icon %}
-{# Docked voice composer. A plain textarea so Wispr Flow can dictate into it.
+{# Karkhana pages and the khata photo page (her pages use voice_dock.html).
+   "Say it again" / "Edit by hand" on the confirm sheet send `listen` / `type` events.
+   Docked voice composer. A plain textarea so Wispr Flow can dictate into it.
    The server's answer (question, confirm sheet or notice) lands in #compose-result. #}
 {# Offline queue: if sending fails for lack of network, the sentence is kept in this
    phone's storage; the "N baaki" chip puts the oldest back in the box to send again.
    Nothing reaches the ledger without the usual confirm sheet. #}
-<div class="fixed inset-x-0 bottom-16 z-10 mx-auto max-w-[480px] px-4 pb-3"
+{# z-30 so the full-screen Ask screen (rendered in #compose-result) covers the nav. #}
+<div class="fixed inset-x-0 bottom-16 z-30 mx-auto max-w-[480px] px-4 pb-3"
      x-data="{ drafts: JSON.parse(localStorage.getItem('kh_drafts') || '[]'), offline: false,
                keep() { const box = document.getElementById('composer-text'); if (box.value.trim()) { this.drafts.push(box.value); localStorage.setItem('kh_drafts', JSON.stringify(this.drafts)); box.value = ''; this.offline = true } },
                wispr: false,
                resend() { document.getElementById('composer-text').value = this.drafts.shift(); localStorage.setItem('kh_drafts', JSON.stringify(this.drafts)); this.offline = false; document.getElementById('composer').requestSubmit() } }"
-     @htmx:send-error.camel.window="if ($event.detail.elt.id === 'composer') keep()">
+     @htmx:send-error.camel.window="if ($event.detail.elt.id === 'composer') keep()"
+     @listen.window="document.getElementById('composer-text').focus()"
+     @type.window="const box = document.getElementById('composer-text'); box.value = $event.detail || box.value; box.focus()">
   <p x-show="offline" x-cloak role="status" class="mb-2 rounded-card bg-warning-soft p-3 text-label">{{ t.offline_saved }}</p>
   <button type="button" x-show="drafts.length && !offline" x-cloak @click="resend()"
           class="mb-2 inline-flex min-h-12 items-center rounded-full bg-brand-soft px-4 text-label font-semibold text-brand"
@@ -24,8 +29,10 @@
         hx-on::after-request="if (event.detail.successful) this.reset()"
         class="rounded-card border border-border bg-surface p-3 shadow-[0_8px_24px_rgba(28,27,26,0.08)]">
     <label for="composer-text" class="sr-only">{{ t.composer_label }}</label>
+    {# Enter sends (like the button); Shift+Enter is a new line. #}
     <textarea id="composer-text" name="text" rows="2" maxlength="500"
               placeholder="{{ t.composer_placeholder }}"
+              @keydown.enter="if (!$event.shiftKey && !$event.isComposing) { $event.preventDefault(); $el.form.requestSubmit() }"
               class="block w-full resize-none rounded-btn border-0 bg-transparent px-1 text-body placeholder:text-text-muted focus:outline-none"></textarea>
     <div class="mt-2 flex items-center justify-between gap-3">
       {# Opens the "how to dictate with Wispr Flow" sheet below. #}

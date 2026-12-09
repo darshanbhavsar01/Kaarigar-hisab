@@ -8,11 +8,13 @@ from app.i18n.numbers import format_inr, format_percent, format_qty
 from app.ledger import alerts as al
 from app.ledger import engine as le
 from app.schemas import AlertView, ConfirmCard, ConfirmRow, ConfirmView
-from app.services import speech
+from app.services import names, speech
 from app.services.compose import PendingEvent
 from app.services.karkhana_view import estimate
 from app.services.ledger_view import ContractorLedger, alert_text, batch_labels
-from app.services.stack import Step, depends_on
+from app.services.stack import Step, depends_on, simulate
+
+HER_KINDS = {"material_received", "work_returned", "rejected", "payment"}
 
 TITLES = {
     "material_received": ("title_received", "package"),
@@ -47,14 +49,16 @@ def build_confirm(
     """One sheet for every action of the sentence; one read-back that ends with one
     question ("Sahi hai?" / "Sab sahi hai?")."""
     today = today or dt.date.today()
-    cards, spoken, ts = [], [], speech_strings(t)
+    cards, spoken, shown, ts = [], [], [], speech_strings(t)
     for step in steps:
         card = _card(step, t, lang, today, len(steps), final or step.ledgers)
         cards.append(card)
         spoken.append(speech.confirm(step.pending, card.contractor, ts, ask=False))
-    spoken.append(ts["say_all_correct"] if len(steps) > 1 else ts["say_is_correct"])
-    return ConfirmView(token=token, cards=cards, edit_text=text, speech=" ".join(spoken),
-                       note=note)  # fmt: skip
+        shown.append(speech.confirm(step.pending, card.contractor, t, ask=False))
+    last = "say_all_correct" if len(steps) > 1 else "say_is_correct"
+    return ConfirmView(token=token, cards=cards, edit_text=text,
+                       speech=" ".join([*spoken, ts[last]]), note=note,
+                       readback=" ".join([*shown, t[last]]))  # fmt: skip
 
 
 def _card(
@@ -65,8 +69,11 @@ def _card(
     ledger = next((x for x in ledgers if x.id == pending.contractor_id), None)
     title_key, icon = KARKHANA_TITLES.get((pending.kind, _side(pending, ledger)),
                                           TITLES[pending.kind])  # fmt: skip
-    name = ledger.contractor.name if ledger else (pending.new_contractor or "")
+    name = (
+        names.contractor_name(ledger.contractor, lang) if ledger else (pending.new_contractor or "")
+    )
     when, base = pending.date, depends_on(pending)
+    preview = _preview(step, t, today)
     return ConfirmCard(
         slot=pending.slot,
         step=t["ask_step"].format(i=pending.slot + 1, n=total) if total > 1 else "",
@@ -81,7 +88,32 @@ def _card(
         deduction_question=pending.deduction > 0,
         date_label=format_date(when, lang) if when and when != today else None,
         depends_note=t["depends_note"].format(base=base + 1) if base is not None else None,
+        kind=pending.kind,
+        contractor_id=ledger.id if ledger else 0,
+        preview_label=preview[0] if preview else None,
+        preview_before=preview[1] if preview else "",
+        preview_after=preview[2] if preview else "",
     )
+
+
+def _preview(step: Step, t: Strings, today: dt.date) -> tuple[str, str, str] | None:
+    """(label, before, after) for her book: what saving this action would change, read
+    from the ledger before it and from the ledger with it applied in memory."""
+    p = step.pending
+    before = next((x for x in step.ledgers if x.id == p.contractor_id), None)
+    if p.kind not in HER_KINDS or before is None or before.kind != "contractor":
+        return None
+    after = next(x for x in simulate(step.ledgers, p, today) if x.id == before.id)
+    if p.kind == "payment":
+        due = [le.summarize(x.batch_inputs(), x.payment_inputs()).due for x in (before, after)]
+        return t["preview_due"], format_inr(due[0]), format_inr(due[1])
+    if p.kind == "material_received":
+        home = [le.summarize(x.batch_inputs(), []).pending for x in (before, after)]
+    else:
+        home = [
+            le.pending(b) for x in (before, after) for b in x.batch_inputs() if b.id == p.batch_id
+        ]
+    return t["preview_pending"], str(home[0]), str(home[1])
 
 
 def _order_rows(p: PendingEvent, t: Strings, lang: str) -> list[ConfirmRow]:
@@ -120,10 +152,14 @@ def _rows(
         quantity = f"{format_qty(p.quantity or le.ZERO)} {p.unit}".strip()
         label = "label_material_out" if p.kind == "material_issued" else "label_material_in"
         return [ConfirmRow(quantity, t[label], note=p.material)]
+    mine = side == "contractor"  # her book: labels read as one phrase ("60 pieces back")
     if p.kind == "material_received":
         rate = format_inr(p.rate or le.ZERO, always_paise=True)
+        item = names.item_name(p.item or "", lang) if mine else p.item
         return [
-            ConfirmRow(str(p.pieces), t["unit_pieces"], note=p.item),
+            ConfirmRow(
+                str(p.pieces), t["key_pieces_received" if mine else "unit_pieces"], note=item
+            ),
             ConfirmRow(rate, t["per_piece"], badge=t["suggested"] if p.rate_suggested else None),
         ]
     if p.kind == "payment":
@@ -141,13 +177,14 @@ def _rows(
         return rows
     rows = []
     if p.pieces:
-        rows.append(ConfirmRow(str(p.pieces), t["label_returned"], tone="success"))
+        label = t["key_pieces_returned" if mine else "label_returned"]
+        rows.append(ConfirmRow(str(p.pieces), label, tone="success"))
     if p.rejected_pieces:
         material = t["material_back"] if p.material_returned else t["material_kept"]
         rows.append(
             ConfirmRow(
                 str(p.rejected_pieces),
-                t["label_rejected"],
+                t["key_pieces_rejected" if mine else "label_rejected"],
                 note=material,
                 tone="success" if p.material_returned else "danger",
             )
@@ -162,8 +199,9 @@ def _batch_line(
     if batch is None:
         return None
     return t["batch_line"].format(
-        item=batch.item, date=format_date(batch.on, lang), pending=le.pending(batch)
-    )
+        item=names.item_name(batch.item, lang), date=format_date(batch.on, lang),
+        pending=le.pending(batch),
+    )  # fmt: skip
 
 
 def _batch(p: PendingEvent, ledger: ContractorLedger | None) -> le.BatchIn | None:

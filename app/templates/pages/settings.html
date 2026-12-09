@@ -1,7 +1,13 @@
 {% extends "base.html" %}
 {% from "partials/ui.html" import icon %}
 {% block content %}
-<header class="pt-8">
+{% if worker.mode != "karkhana" %}
+{# Her nav has no Settings tab (it is the gear on Home), so a way back. #}
+<a href="/" class="mt-4 inline-flex min-h-12 items-center text-label font-medium text-text-muted">
+  {{ icon("chevron-left", "size-5") }}{{ t.back }}
+</a>
+{% endif %}
+<header class="{{ 'pt-2' if worker.mode != 'karkhana' else 'pt-8' }}">
   <h1 class="text-h1 font-semibold">{{ t.settings_title }}</h1>
   <p class="text-label text-text-muted">{{ worker.name }}</p>
   {% if login_phone %}<p class="num text-label text-text-muted">{{ t.settings_phone.format(phone=login_phone) }}</p>{% endif %}
@@ -23,6 +29,25 @@
     {{ icon("check", "size-5") }}{{ t.save }}
   </button>
 </form>
+
+{% if worker.mode != "karkhana" %}
+{# Phones are shared: reading her dues aloud on opening is her choice. #}
+<form method="post" action="/settings/munim-voice" class="mt-4 rounded-card border border-border bg-surface p-5">
+  <div class="flex items-start justify-between gap-3">
+    <div>
+      <h2 class="flex items-center gap-2 text-h2 font-semibold">{{ icon("volume-2", "size-5") }}{{ t.munim_voice_title }}</h2>
+      <p class="mt-1 text-label text-text-muted">{{ t.munim_voice_help }}</p>
+    </div>
+    <span class="shrink-0 rounded-full px-3 py-1 text-caption font-semibold {{ 'bg-success-soft text-success' if worker.munim_autospeak else 'bg-bg text-text-muted' }}">
+      {{ t.switch_on if worker.munim_autospeak else t.switch_off }}
+    </span>
+  </div>
+  <input type="hidden" name="on" value="{{ 'no' if worker.munim_autospeak else 'yes' }}">
+  <button type="submit" class="mt-3 min-h-12 w-full rounded-btn border border-border text-label font-semibold {{ '' if worker.munim_autospeak else 'bg-brand text-white' }}">
+    {{ t.turn_off if worker.munim_autospeak else t.turn_on }}
+  </button>
+</form>
+{% endif %}
 
 <form method="post" action="/settings/mode" class="mt-4 rounded-card border border-border bg-surface p-5">
   <fieldset>

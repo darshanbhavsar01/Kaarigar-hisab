@@ -1,0 +1,173 @@
+{% from "partials/ui.html" import icon, event_icon, event_tone %}
+{# Her pages (Home, a sheth's page): the big mic is the main way in.
+   - Mic or a picture tile -> the Listening screen (below). A tile passes its event as a
+     hint to extraction; the AI still reads every field from her words.
+   - "Prefer to type?" opens the plain text box (#composer), kept for judges, contractors
+     and anyone who types. Enter sends; Shift+Enter is a new line.
+   - The server's answer (Ask screen, confirm sheet, notice) lands in #compose-result.
+   - Offline queue: if sending fails for lack of network, the sentence is kept in this
+     phone's storage; the "N baaki" chip sends the oldest again. Nothing reaches the
+     ledger without the confirm sheet.
+   Alpine state, in Python terms: listen / typing / wispr are booleans for which sheet is
+   open; hint is the tapped event; live is True for 1.5 s after text arrives (waveform).
+   open() also focuses the box inside her tap, so the phone keyboard (and Wispr Flow's
+   button on it) comes up. #}
+{% set events = [("material_received", t.ev_received), ("work_returned", t.ev_returned),
+                 ("payment", t.ev_payment), ("rejected", t.ev_rejected)] %}
+{% set examples = {"material_received": t.ex_received, "work_returned": t.ex_returned,
+                   "payment": t.ex_payment, "rejected": t.ex_rejected} %}
+{# z-30: a fixed element is its own stacking context, so the full-screen Listening and
+   Ask screens inside it can only rise above the nav (z-20) if the dock does. The dock
+   never overlaps the nav, so this changes nothing else. #}
+<div class="fixed inset-x-0 bottom-16 z-30 mx-auto max-w-[480px] border-t border-border bg-bg px-4 pb-2 pt-3 shadow-[0_-8px_24px_rgba(28,27,26,0.06)]"
+     x-data="{ listen: false, hint: '', typing: false, wispr: false, live: false, focused: false, timer: null,
+               drafts: JSON.parse(localStorage.getItem('kh_drafts') || '[]'), offline: false,
+               open(h) { window.khAudio?.pause(); this.hint = h || ''; this.listen = true; this.$nextTick(() => this.$refs.said.focus()) },
+               type(text) { this.typing = true; this.$nextTick(() => { if (text) this.$refs.typed.value = text; this.$refs.typed.focus() }) },
+               heard() { this.live = true; clearTimeout(this.timer); this.timer = setTimeout(() => this.live = false, 1500) },
+               keep(box) { if (box.value.trim()) { this.drafts.push(box.value); localStorage.setItem('kh_drafts', JSON.stringify(this.drafts)); box.value = ''; this.offline = true } },
+               resend() { this.$refs.typed.value = this.drafts.shift(); localStorage.setItem('kh_drafts', JSON.stringify(this.drafts)); this.offline = false; this.$refs.typedForm.requestSubmit() } }"
+     @listen.window="open($event.detail)" @type.window="type($event.detail)"
+     @htmx:send-error.camel.window="if (['composer', 'listen-form'].includes($event.detail.elt.id)) keep($event.detail.elt.querySelector('textarea'))">
+  <p x-show="offline" x-cloak role="status" class="mb-2 rounded-card bg-warning-soft p-3 text-label">{{ t.offline_saved }}</p>
+  <button type="button" x-show="drafts.length && !offline" x-cloak @click="resend()"
+          class="mb-2 inline-flex min-h-12 items-center rounded-full bg-brand-soft px-4 text-label font-semibold text-brand"
+          x-text='{{ t.offline_waiting | tojson }}.replace("{n}", drafts.length)'></button>
+  {% if not ai_ready() %}
+  <p role="note" class="mb-2 rounded-card bg-warning-soft p-3 text-label">{{ t.ai_key_missing }}</p>
+  {% endif %}
+  <div id="compose-result" aria-live="polite"></div>
+
+  {# Typing: the plain text box, closed until she asks for it. #}
+  <form id="composer" x-ref="typedForm" x-show="typing" x-cloak
+        hx-post="/compose" hx-target="#compose-result" hx-swap="innerHTML"
+        hx-disabled-elt="find button[type=submit]"
+        hx-on::after-request="if (event.detail.successful) this.reset()"
+        class="mb-3 rounded-card border border-border bg-surface p-3 shadow-[0_8px_24px_rgba(28,27,26,0.08)]">
+    <label for="composer-text" class="sr-only">{{ t.composer_label }}</label>
+    <textarea id="composer-text" x-ref="typed" name="text" rows="2" maxlength="500"
+              placeholder="{{ t.composer_placeholder }}"
+              @keydown.enter="if (!$event.shiftKey && !$event.isComposing) { $event.preventDefault(); $el.form.requestSubmit() }"
+              class="block w-full resize-none rounded-btn border-0 bg-transparent px-1 text-body placeholder:text-text-muted focus:outline-none"></textarea>
+    <div class="mt-2 flex items-center justify-between gap-3">
+      <button type="button" @click="typing = false"
+              class="inline-flex min-h-12 items-center px-2 text-label font-medium text-text-muted">{{ t.close }}</button>
+      <button type="submit"
+              class="group inline-flex min-h-12 items-center gap-2 rounded-btn bg-brand px-5 text-label font-semibold text-white disabled:opacity-70">
+        <span class="group-disabled:hidden inline-flex items-center gap-2">{{ icon("send", "size-5") }}{{ t.send }}</span>
+        <span class="hidden group-disabled:inline">{{ t.listening }}</span>
+      </button>
+    </div>
+    {% if in_app_mic() %}
+    {# Fallback for a phone without Wispr Flow: mic.js records up to 30 s and submits this
+       hidden form, so the reply lands in #compose-result like a typed sentence. #}
+    <button type="button" id="mic-btn" data-stop="{{ t.mic_stop }}"
+            class="mt-1 min-h-12 w-full text-center text-caption font-medium text-text-muted underline underline-offset-4">{{ t.mic_fallback }}</button>
+    {% endif %}
+  </form>
+  {% if in_app_mic() %}
+  <form id="mic-form" hx-post="/compose/audio" hx-encoding="multipart/form-data"
+        hx-target="#compose-result" hx-indicator="#mic-btn" class="hidden">
+    <input type="file" name="audio" id="mic-file">
+  </form>
+  <script src="/static/js/mic.js" defer></script>
+  {% endif %}
+
+  {% if tiles %}
+  <ul class="grid grid-cols-4 gap-2">
+    {% for kind, label in events %}
+    <li>
+      <button type="button" data-quiet @click="open('{{ kind }}')"
+              class="flex min-h-[72px] w-full flex-col items-center justify-center gap-1 rounded-card border border-border bg-surface px-1 text-caption font-medium leading-tight">
+        <span class="{{ event_tone(kind) }}">{{ event_icon(kind, "size-7") }}</span>
+        <span class="text-center">{{ label }}</span>
+      </button>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+
+  <div class="mt-2 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+    <button type="button" data-quiet @click="wispr = true"
+            class="min-h-12 justify-self-start px-1 text-caption text-text-muted">{{ t.mic_sub }}</button>
+    <div class="flex flex-col items-center">
+      <button type="button" data-quiet @click="open('')" aria-label="{{ t.mic_label }}"
+              class="inline-flex size-26 items-center justify-center rounded-full bg-brand text-white shadow-[0_8px_24px_rgba(55,48,163,0.35)] ring-8 ring-brand-soft">
+        {{ icon("mic", "size-11") }}
+      </button>
+      <span class="mt-2 text-label font-semibold">{{ t.mic_label }}</span>
+    </div>
+    <button type="button" data-quiet @click="type()"
+            class="inline-flex min-h-12 items-center gap-1 justify-self-end px-1 text-caption font-medium text-brand underline underline-offset-4">
+      {{ icon("keyboard", "size-4") }}{{ t.type_instead }}
+    </button>
+  </div>
+
+  {# Listening screen. A web page cannot start Wispr Flow; this big box is focused so
+     Wispr Flow (a keyboard-level dictation tool) types into it. The waveform moves only
+     while text is arriving, so the screen never pretends to record. #}
+  <div x-show="listen" x-cloak @keydown.escape.window="listen = false"
+       class="fixed inset-0 z-40 overflow-y-auto bg-night text-white"
+       role="dialog" aria-modal="true" aria-labelledby="listen-title">
+    <form id="listen-form" hx-post="/compose" hx-target="#compose-result" hx-swap="innerHTML"
+          hx-disabled-elt="find button[type=submit]"
+          hx-on::after-request="if (event.detail.successful) this.reset()"
+          @htmx:after-request.camel="listen = false; live = false"
+          class="mx-auto flex min-h-full max-w-[480px] flex-col px-4 pb-6">
+      <input type="hidden" name="hint" :value="hint">
+      <div class="flex items-center justify-between pt-3">
+        <button type="button" @click="listen = false" aria-label="{{ t.close }}"
+                class="-ml-2 inline-flex size-12 items-center justify-center rounded-full">{{ icon("x") }}</button>
+        <span class="text-caption text-white/70">Wispr Flow · {{ language_name(lang) }}</span>
+      </div>
+      <h2 id="listen-title" class="mt-4 text-h1 font-semibold">{{ t.listen_title }}</h2>
+      <p class="mt-1 text-body text-white/80">{{ t.listen_sub }}</p>
+
+      <section class="mt-5 rounded-card bg-white/10 p-4" aria-label="{{ t.listen_examples }}">
+        <p class="text-caption font-medium uppercase tracking-wide text-white/70">{{ t.listen_examples }}</p>
+        <div x-show="!hint" class="mt-1 space-y-1 text-body">
+          <p>“{{ t.ex_any_1 }}”</p>
+          <p>“{{ t.ex_any_2 }}”</p>
+        </div>
+        {% for kind, label in events %}
+        <p x-show="hint === '{{ kind }}'" x-cloak class="mt-1 text-body">“{{ examples[kind] }}”</p>
+        {% endfor %}
+      </section>
+
+      <ul class="mt-4 grid grid-cols-2 gap-2">
+        {% for kind, label in events %}
+        <li>
+          <button type="button" @click="hint = (hint === '{{ kind }}' ? '' : '{{ kind }}'); $refs.said.focus()"
+                  :aria-pressed="hint === '{{ kind }}'"
+                  class="flex min-h-14 w-full items-center gap-2 rounded-card border px-3 text-label font-medium"
+                  :class="hint === '{{ kind }}' ? 'border-white bg-white text-night' : 'border-white/20 text-white'">
+            {{ event_icon(kind) }}{{ label }}
+          </button>
+        </li>
+        {% endfor %}
+      </ul>
+
+      <label for="listen-text" class="sr-only">{{ t.composer_label }}</label>
+      <div class="relative mt-5">
+        <textarea id="listen-text" x-ref="said" name="text" rows="3" maxlength="500"
+                  placeholder="{{ t.listen_placeholder }}"
+                  @input="heard()" @focus="focused = true" @blur="focused = false"
+                  @keydown.enter="if (!$event.shiftKey && !$event.isComposing) { $event.preventDefault(); $el.form.requestSubmit() }"
+                  class="block w-full resize-none rounded-card border border-white/30 bg-white/5 p-4 text-h2 text-white placeholder:text-white/50 focus:border-white focus:outline-none"></textarea>
+        <div x-show="live && focused" x-cloak class="wave mt-3 flex h-8 items-center justify-center gap-1.5" aria-hidden="true">
+          <span></span><span></span><span></span><span></span><span></span>
+        </div>
+      </div>
+      <p class="mt-3 flex items-start gap-2 text-label text-white/80">{{ icon("keyboard", "size-5") }}{{ t.listen_tip }}</p>
+
+      <div class="min-h-6 flex-1"></div>
+      <button type="submit"
+              class="group inline-flex min-h-16 w-full items-center justify-center gap-2 rounded-btn bg-white text-h2 font-semibold text-night disabled:opacity-70">
+        <span class="group-disabled:hidden">{{ t.listen_done }}</span>
+        <span class="hidden group-disabled:inline">{{ t.listening }}</span>
+      </button>
+    </form>
+  </div>
+
+  {% include "partials/wispr_help.html" %}
+</div>

@@ -48,6 +48,9 @@ def test_add_missing_columns_upgrades_old_database(tmp_path: Path) -> None:
         "worker.is_sample",
         "worker.mode",
         "worker.business_name",
+        "worker.display_name_gu",
+        "worker.display_name_hi",
+        "worker.munim_autospeak",
     }
     with engine.begin() as conn:
         row = conn.execute(text("SELECT share_with_organiser, is_sample, mode FROM worker")).one()

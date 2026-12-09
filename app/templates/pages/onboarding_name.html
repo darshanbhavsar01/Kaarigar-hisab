@@ -1,28 +1,97 @@
 {% extends "base.html" %}
-{% from "partials/ui.html" import icon %}
+{% from "partials/ui.html" import icon, suno %}
+{# First login, by voice. Step 1 was the language; here:
+   step 2: her name, step 3: her sheth's name (karigars only; she can skip it).
+   Each step: a spoken prompt (on her first tap; never before), a big mic that focuses
+   the field so Wispr Flow can type into it, and the name it heard with a green tick.
+   Alpine: `step` (2 or 3), `name`, `sheth` and `mode` mirror the form fields. #}
 {% block content %}
-<section class="pt-12">
-  <form method="post" action="/onboarding" class="mt-4">
-    <input type="hidden" name="lang" value="{{ lang }}">
-    <label for="name" class="block text-h1 font-semibold">{{ t.name_title }}</label>
-    <input id="name" name="name" required maxlength="60" autocomplete="name" autofocus
-           placeholder="{{ t.name_placeholder }}"
-           class="mt-6 block min-h-14 w-full rounded-btn border border-border bg-surface px-4 text-h2 focus:border-brand focus:outline-none">
-    <fieldset class="mt-6">
-      <legend class="text-label font-medium text-text-muted">{{ t.mode_question }}</legend>
-      <div class="mt-2 grid grid-cols-1 gap-3">
+<form method="post" action="/onboarding" class="pt-6"
+      x-data="{ step: 2, name: '', sheth: '', mode: 'karigar', other: false,
+                hear(box) { this.$refs[box].focus() } }">
+  <input type="hidden" name="lang" value="{{ lang }}">
+
+  <div class="flex items-center gap-3">
+    <div class="h-2 flex-1 overflow-hidden rounded-full bg-border" aria-hidden="true">
+      <div class="h-full rounded-full bg-brand transition-all" :style="`width: ${step === 2 ? 67 : 100}%`" style="width: 67%"></div>
+    </div>
+    <span class="num text-label text-text-muted" x-text='{{ t.onb_step | tojson }}.replace("{i}", step).replace("{n}", 3)'>{{ t.onb_step.format(i=2, n=3) }}</span>
+  </div>
+
+  {# Step 2: her name #}
+  <section x-show="step === 2" aria-labelledby="name-title">
+    <div class="mt-5 flex items-center gap-3 rounded-card bg-brand py-2 pl-4 pr-2 text-white">
+      <span class="text-white/80">{{ icon("volume-2", "size-5") }}</span>
+      <p class="flex-1 text-label leading-snug">{{ t.onb_hello }}</p>
+      {{ suno(say_name, t, compact=true, look="dark", first_tap=true) }}
+    </div>
+    <label id="name-title" for="name" class="mt-6 block text-h1 font-semibold">{{ t.name_title }}</label>
+    <div class="mt-5 flex flex-col items-center">
+      <button type="button" data-quiet @click="hear('nameBox')" aria-label="{{ t.onb_mic }}"
+              class="inline-flex size-24 items-center justify-center rounded-full bg-brand text-white ring-8 ring-brand-soft">{{ icon("mic", "size-10") }}</button>
+      <span class="mt-3 text-label font-semibold">{{ t.onb_mic }}</span>
+    </div>
+    <input id="name" x-ref="nameBox" name="name" x-model="name" required maxlength="60" autocomplete="name"
+           placeholder="{{ t.name_placeholder }}" data-quiet
+           class="mt-5 block min-h-14 w-full rounded-btn border border-border bg-surface px-4 text-h2 focus:border-brand focus:outline-none">
+    <div x-show="name.trim()" x-cloak class="mt-3 flex items-center gap-3 rounded-card border border-success bg-success-soft p-4">
+      <span class="text-success">{{ icon("check") }}</span>
+      <div><p class="text-caption text-text-muted">{{ t.onb_heard }}</p><p class="text-h2 font-semibold" x-text="name"></p></div>
+    </div>
+
+    <button type="button" @click="other = !other" :aria-expanded="other"
+            class="mt-4 min-h-12 text-label font-medium text-text-muted underline underline-offset-4">{{ t.onb_other_mode }}</button>
+    <fieldset x-show="other" x-cloak class="mt-2">
+      <legend class="sr-only">{{ t.mode_question }}</legend>
+      <div class="grid grid-cols-1 gap-3">
         {% for code in kinds %}
         <label class="flex min-h-14 cursor-pointer items-center justify-center rounded-btn border border-border px-2 text-center text-body font-semibold has-[:checked]:border-brand has-[:checked]:bg-brand-soft has-[:checked]:text-brand">
-          <input type="radio" name="mode" value="{{ code }}" class="sr-only" {% if code == "karigar" %}checked{% endif %}>
+          <input type="radio" name="mode" value="{{ code }}" x-model="mode" class="sr-only" {% if code == "karigar" %}checked{% endif %}>
           {{ t["mode_" ~ code] }}
         </label>
         {% endfor %}
       </div>
     </fieldset>
-    <button type="submit" class="mt-6 min-h-14 w-full rounded-btn bg-brand text-h2 font-semibold text-white">
-      {{ t.start }}
+
+    {# A karigar goes on to her sheth; a karkhana or contractor account is done here. #}
+    <button :type="mode === 'karigar' ? 'button' : 'submit'" @click="if (mode === 'karigar' && name.trim()) step = 3"
+            :disabled="!name.trim()"
+            class="mt-6 inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-btn bg-success text-h2 font-semibold text-white disabled:opacity-50">
+      {{ icon("check") }}{{ t.onb_yes_next }}
     </button>
-    <p class="mt-4 text-center text-label text-text-muted">{{ t.privacy_note }}</p>
-  </form>
-</section>
+    <button type="button" data-quiet @click="name = ''; hear('nameBox')"
+            class="mt-3 min-h-12 w-full rounded-btn text-label font-medium text-brand">{{ t.onb_again }}</button>
+  </section>
+
+  {# Step 3: her sheth (optional) #}
+  <section x-show="step === 3" x-cloak aria-labelledby="sheth-title">
+    <div class="mt-5 flex items-center gap-3 rounded-card bg-brand py-2 pl-4 pr-2 text-white">
+      <span class="text-white/80">{{ icon("volume-2", "size-5") }}</span>
+      <p class="flex-1 text-label leading-snug">{{ t.onb_sheth_prompt }}</p>
+      {# Rendered when the step opens, which follows her tap, so it may speak at once. #}
+      <template x-if="step === 3">{{ suno(say_sheth, t, compact=true, look="dark", autoplay=true) }}</template>
+    </div>
+    <label id="sheth-title" for="sheth" class="mt-6 block text-h1 font-semibold">{{ t.onb_sheth_title }}</label>
+    <div class="mt-5 flex flex-col items-center">
+      <button type="button" @click="hear('shethBox')" aria-label="{{ t.onb_mic_sheth }}"
+              class="inline-flex size-24 items-center justify-center rounded-full bg-brand text-white ring-8 ring-brand-soft">{{ icon("mic", "size-10") }}</button>
+      <span class="mt-3 text-label font-semibold">{{ t.onb_mic_sheth }}</span>
+    </div>
+    <input id="sheth" x-ref="shethBox" name="sheth" x-model="sheth" maxlength="60" autocomplete="off"
+           class="mt-5 block min-h-14 w-full rounded-btn border border-border bg-surface px-4 text-h2 focus:border-brand focus:outline-none">
+    <div x-show="sheth.trim()" x-cloak class="mt-3 flex items-center gap-3 rounded-card border border-success bg-success-soft p-4">
+      <span class="text-success">{{ icon("check") }}</span>
+      <div><p class="text-caption text-text-muted">{{ t.onb_heard }}</p><p class="text-h2 font-semibold" x-text="sheth"></p></div>
+    </div>
+    <button type="submit" :disabled="!sheth.trim()"
+            class="mt-6 inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-btn bg-success text-h2 font-semibold text-white disabled:opacity-50">
+      {{ icon("check") }}{{ t.onb_yes_next }}
+    </button>
+    <button type="button" @click="sheth = ''; hear('shethBox')"
+            class="mt-3 min-h-12 w-full rounded-btn text-label font-medium text-brand">{{ t.onb_again }}</button>
+    <button type="submit" @click="sheth = ''; $refs.shethBox.value = ''"
+            class="mt-1 min-h-12 w-full rounded-btn text-label font-medium text-text-muted">{{ t.onb_skip }}</button>
+  </section>
+  <p class="mt-4 text-center text-label text-text-muted">{{ t.privacy_note }}</p>
+</form>
 {% endblock %}

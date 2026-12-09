@@ -17,7 +17,7 @@ from app.i18n import Strings
 from app.i18n.numbers import format_inr
 from app.ledger import engine as le
 from app.schemas import ParsedEvent
-from app.services import dates
+from app.services import dates, names
 from app.services.ledger_view import ContractorLedger
 
 MATCH_CUTOFF = 85  # rapidfuzz WRatio: "Ramesh bhai" ~95, "Mahesh" vs "Rameshbhai" ~60
@@ -119,19 +119,25 @@ def snap_item(spoken: str, known: list[str]) -> str:
 
 def fuzzy_contractors(name: str, ledgers: list[ContractorLedger]) -> list[ContractorLedger]:
     """Best match, plus any others within TIE_MARGIN of it (a tie means: ask)."""
+    # Each contractor is matched on every spelling it has (stored name and the names in
+    # Gujarati / Devanagari), so "રમેશભાઈ" from Wispr Flow finds Rameshbhai.
     by_id = {x.id: x for x in ledgers}
+    choices = {(x.id, n): n for x in ledgers for n in names.spellings(x.contractor)}
     scored = process.extract(
-        name, {x.id: x.contractor.name for x in ledgers}, scorer=fuzz.WRatio,
-        processor=utils.default_process, score_cutoff=MATCH_CUTOFF, limit=None,
+        name, choices, scorer=fuzz.WRatio, processor=utils.default_process,
+        score_cutoff=MATCH_CUTOFF, limit=None,
     )  # fmt: skip
-    if not scored:
+    best_by_id: dict[int, float] = {}
+    for _, score, (cid, _) in scored:  # best score first
+        best_by_id.setdefault(cid, score)
+    if not best_by_id:
         return []
-    best = scored[0][1]
-    return [by_id[key] for _, score, key in scored if best - score < TIE_MARGIN]
+    best = max(best_by_id.values())
+    return [by_id[cid] for cid, score in best_by_id.items() if best - score < TIE_MARGIN]
 
 
-def _ask_contractor(pool: list[ContractorLedger], question: str) -> Ask:
-    chips = tuple(Chip(x.contractor.name, str(x.id)) for x in pool[:4])
+def _ask_contractor(pool: list[ContractorLedger], question: str, lang: str = "en") -> Ask:
+    chips = tuple(Chip(names.contractor_name(x.contractor, lang), str(x.id)) for x in pool[:4])
     return Ask("contractor_id", question, chips)
 
 
@@ -145,20 +151,20 @@ def pick_contractor(
     """Known contractor, a new contractor's name (str), or a question. Never a guess."""
     if draft.contractor_id is not None:
         chosen = [x for x in ledgers if x.id == draft.contractor_id]
-        return chosen[0] if chosen else _ask_contractor(pool, t["ask_contractor"])
+        return chosen[0] if chosen else _ask_contractor(pool, t["ask_contractor"], t["_lang"])
     name = (draft.event.contractor_name or "").strip()
     if name:
         found = fuzzy_contractors(name, ledgers)
         if len(found) == 1:
             return found[0]
         if found:
-            return _ask_contractor(found, t["ask_which_contractor"])
+            return _ask_contractor(found, t["ask_which_contractor"], t["_lang"])
         if allow_new:
             return " ".join(name.split())
-        return _ask_contractor(pool, t["ask_contractor_unknown"].format(name=name))
+        return _ask_contractor(pool, t["ask_contractor_unknown"].format(name=name), t["_lang"])
     if not allow_new and len(pool) == 1:
         return pool[0]  # only one contractor has open work: FIFO target, shown on the sheet
-    return _ask_contractor(pool, t["ask_contractor"])
+    return _ask_contractor(pool, t["ask_contractor"], t["_lang"])
 
 
 def resolve(

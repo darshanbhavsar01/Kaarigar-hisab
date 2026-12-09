@@ -16,6 +16,10 @@ LANGUAGES: tuple[tuple[str, str], ...] = (
     ("en", "English"),
 )
 
+# Each language's name as its own voice says it (speaker buttons on the language screen).
+# Hinglish is spoken by the Hindi voice, so its name is written in Devanagari here.
+LANGUAGE_SPOKEN = {"gu": "ગુજરાતી", "hi": "हिंदी", "hinglish": "हिंग्लिश", "en": "English"}
+
 # Value for <html lang>; Hinglish is Hindi in Latin script.
 HTML_LANG = {"en": "en", "hi": "hi", "gu": "gu", "hinglish": "hi-Latn"}
 

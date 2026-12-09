@@ -1,0 +1,133 @@
+{% from "partials/ui.html" import icon, alert_line, suno, avatar %}
+{# Her side of one sheth: pictures and counts, not percentages. Every number and bar
+   width comes from the ledger (app/services/ledger_view.contractor_detail).
+   Open or flagged batches get a card; settled ones fold into one line each. #}
+<a href="/contractors" class="mt-4 inline-flex min-h-12 items-center text-label font-medium text-text-muted">
+  {{ icon("chevron-left", "size-5") }}{{ t.back }}
+</a>
+
+<header class="rounded-card border border-border bg-surface p-5">
+  <div class="flex items-center gap-3">
+    {{ avatar(d.card.id, d.card.name, "size-14 text-h1") }}
+    <h1 class="min-w-0 flex-1 truncate text-h1 font-semibold">{{ d.card.name }}</h1>
+    {{ suno(d.speech, t, compact=true) }}
+  </div>
+  {% set due = d.summary.due %}
+  {% if due > 0 %}
+  <p class="num mt-3 text-h1 font-semibold text-danger">{{ t.sheth_due_line.format(amount=due | inr) }}</p>
+  {% elif due < 0 %}
+  <p class="num mt-3 text-h1 font-semibold">{{ t.sheth_advance_line.format(amount=(-due) | inr) }}</p>
+  {% else %}
+  <p class="mt-3 flex items-center gap-2 text-h1 font-semibold text-success">{{ icon("check") }}{{ t.sheth_settled_line }}</p>
+  {% endif %}
+  <dl class="mt-4 grid grid-cols-3 gap-3 border-t border-border pt-4">
+    <div><dt class="text-caption text-text-muted">{{ t.money_earned }}</dt><dd class="num text-h2 font-semibold">{{ d.summary.earned | inr }}</dd></div>
+    <div><dt class="text-caption text-text-muted">{{ t.money_got }}</dt><dd class="num text-h2 font-semibold text-success">{{ d.summary.paid | inr }}</dd></div>
+    <div class="text-right"><dt class="text-caption text-text-muted">{{ t.money_left }}</dt><dd class="num text-h2 font-semibold {{ 'text-danger' if due > 0 }}">{{ [due, 0] | max | inr }}</dd></div>
+  </dl>
+  {% if trust.reply %}
+  <p class="mt-4 flex items-start gap-2 rounded-card {{ 'bg-success-soft' if trust.reply.agreed else 'bg-warning-soft' }} p-3 text-label">
+    <span class="{{ 'text-success' if trust.reply.agreed else 'text-warning' }}">{{ icon("check" if trust.reply.agreed else "circle-alert", "size-5") }}</span>
+    <span class="flex-1">{{ trust.reply.text }}</span>
+    <span class="text-caption text-text-muted">{{ trust.reply.date | fdate(lang) }}</span>
+  </p>
+  {% endif %}
+</header>
+
+{# Alerts about all her work with this sheth (not one batch) stay on top. #}
+{% set overall = d.alerts | selectattr("batch_id", "none") | list %}
+{% if overall %}
+<ul class="mt-3 space-y-2">{% for alert in overall %}<li>{{ alert_line(alert, t) }}</li>{% endfor %}</ul>
+{% endif %}
+
+{% set open_batches = d.batches | rejectattr("settled") | list %}
+{% set done_batches = d.batches | selectattr("settled") | list %}
+<section class="mt-6" aria-labelledby="batches-title">
+  <h2 id="batches-title" class="text-h2 font-semibold">{{ t.batches_title }}</h2>
+  {% if not d.batches %}<p class="mt-3 text-body text-text-muted">{{ t.no_batches }}</p>{% endif %}
+  <ul class="mt-3 space-y-3">
+    {% for b in open_batches %}
+    <li>
+      <article class="rounded-card border {{ 'border-danger' if b.alert_severity == 'danger' else 'border-border' }} bg-surface p-4">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <h3 class="text-h2 font-semibold">{{ b.item }}</h3>
+            <p class="text-label text-text-muted">{{ b.date | fdate(lang) }} · <span class="num">{{ b.rate | inr(always_paise=True) }}</span> {{ t.per_piece }}</p>
+          </div>
+          <p class="num text-right text-label text-text-muted">{{ t.batch_earned.format(amount=b.earned | inr) }}</p>
+        </div>
+        <p class="mt-3 text-body font-semibold">{{ t.batch_took.format(n=b.pieces_in) }}</p>
+        {# Green = passed, red = rejected, grey = still at home (widths from the ledger). #}
+        <div class="mt-2 flex h-4 overflow-hidden rounded-full bg-home" aria-hidden="true">
+          <span class="bg-success" style="width: {{ b.bar[0] }}%"></span>
+          <span class="bg-danger" style="width: {{ b.bar[1] }}%"></span>
+        </div>
+        <p class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-label">
+          <span class="inline-flex items-center gap-1.5"><span class="size-3 rounded-full bg-success"></span>{{ t.legend_passed.format(n=b.returned) }}</span>
+          <span class="inline-flex items-center gap-1.5"><span class="size-3 rounded-full bg-danger"></span>{{ t.legend_rejected.format(n=b.rejected) }}</span>
+          <span class="inline-flex items-center gap-1.5"><span class="size-3 rounded-full bg-home"></span>{{ t.legend_home.format(n=b.pending) }}</span>
+        </p>
+        {% if b.material_out %}
+        <p class="mt-3 flex items-start gap-2 rounded-card bg-danger-soft p-3 text-label text-danger">{{ icon("circle-alert", "size-5") }}{{ t.batch_material_out.format(n=b.material_out) }}</p>
+        {% endif %}
+        {% if b.rate_cut %}
+        <p class="num mt-3 flex items-start gap-2 rounded-card bg-warning-soft p-3 text-label text-warning">{{ icon("triangle-alert", "size-5") }}{{ t.batch_rate_cut.format(old=b.rate_cut[0] | inr(always_paise=True), new=b.rate_cut[1] | inr(always_paise=True)) }}</p>
+        {% endif %}
+        {% set badge = trust.badges.get(b.id) if trust else None %}
+        {% if badge == "verified" %}
+        <span class="mt-2 inline-flex rounded-full bg-success-soft px-2 py-0.5 text-caption font-medium text-success">{{ t.badge_verified }}</span>
+        {% elif badge == "changed_since_agreed" %}
+        <span class="mt-2 inline-flex rounded-full bg-warning-soft px-2 py-0.5 text-caption font-medium text-warning">{{ t.badge_changed }}</span>
+        {% endif %}
+      </article>
+    </li>
+    {% endfor %}
+  </ul>
+  {% if done_batches %}
+  <h3 class="mt-5 text-label font-medium text-text-muted">{{ t.batches_done }}</h3>
+  <ul class="mt-2 divide-y divide-border rounded-card border border-border bg-surface">
+    {% for b in done_batches %}
+    <li class="flex min-h-12 items-center gap-2 px-4 py-2 text-label">
+      <span class="text-success">{{ icon("check", "size-5") }}</span>
+      <span class="num flex-1">{{ b.item }} · {{ b.pieces_in }} × {{ b.rate | inr(always_paise=True) }}</span>
+      <span class="num font-semibold">{{ b.earned | inr }}</span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>
+
+<section class="mt-6" aria-labelledby="payments-title">
+  <h2 id="payments-title" class="text-h2 font-semibold">{{ t.payments_title }}</h2>
+  {% if d.payments %}
+  <ul class="mt-3 divide-y divide-border rounded-card border border-border bg-surface">
+    {% for p in d.payments %}
+    <li class="flex min-h-14 items-center gap-3 px-4 py-3">
+      <span class="text-success">{{ icon("banknote") }}</span>
+      <div class="flex-1">
+        <p class="num text-body font-semibold">{{ p.amount | inr }}</p>
+        {% if p.deduction > 0 %}
+        <p class="text-caption {{ 'text-warning' if not p.deduction_agreed else 'text-text-muted' }}">
+          {{ t.deducted.format(amount=p.deduction | inr) }}{% if p.deduction_reason %} · {{ p.deduction_reason }}{% endif %}{% if not p.deduction_agreed %} · {{ t.not_agreed }}{% endif %}
+        </p>
+        {% endif %}
+      </div>
+      <span class="text-caption text-text-muted">{{ p.date | fdate(lang) }}</span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="mt-3 text-body text-text-muted">{{ t.no_payments }}</p>
+  {% endif %}
+</section>
+
+{% include "partials/contractor_phone.html" %}
+
+<a href="/share/{{ d.card.id }}"
+   class="mt-6 inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-btn bg-success px-4 text-center text-h2 font-semibold text-white">
+  {{ icon("share-2") }}{{ t.send_hisaab_wa }}
+</a>
+<a href="/share/{{ d.card.id }}?to=organiser"
+   class="mt-3 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-btn border border-border text-label font-medium text-text">
+  {{ icon("users", "size-5") }}{{ t.share_to_organiser }}
+</a>

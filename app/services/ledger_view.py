@@ -36,7 +36,7 @@ from app.schemas import (
     PaymentRow,
     Status,
 )
-from app.services import speech
+from app.services import names, speech
 
 
 @dataclass
@@ -169,6 +169,19 @@ def alert_text(alert: al.Alert, t: Strings, items: dict[int, str]) -> str:
             )
 
 
+def alert_short(alert: al.Alert, name: str, t: Strings) -> str:
+    """The same alert in a few words for her Home ("Rameshbhai: 20 reject ka maal ...")."""
+    match alert:
+        case al.RateCut():
+            old = format_inr(alert.previous_rate, always_paise=True)
+            new = format_inr(alert.new_rate, always_paise=True)
+            return t["alert_short_rate"].format(name=name, old=old, new=new)
+        case al.UnreturnedMaterial():
+            return t["alert_short_unreturned"].format(name=name, pieces=alert.pieces)
+        case al.HighRejection():
+            return t["alert_short_rejection"].format(name=name)
+
+
 def alert_views(ledger: ContractorLedger, t: Strings) -> list[AlertView]:
     name, ts = ledger.contractor.name, speech_strings(t)
     items, spoken_items = batch_labels(ledger, t), batch_labels(ledger, ts)
@@ -181,6 +194,7 @@ def alert_views(ledger: ContractorLedger, t: Strings) -> list[AlertView]:
             a.batch_id,
             speech=alert_text(a, ts, spoken_items),
             kind=type(a).__name__,
+            short=alert_short(a, name, t),
         )
         for a in al.contractor_alerts(ledger.id, ledger.batch_inputs())
     ]
@@ -206,19 +220,23 @@ def contractor_card(ledger: ContractorLedger, t: Strings) -> ContractorCard:
         speech=speech.contractor(
             ledger.contractor.name, summary.due, summary.pending, speech_strings(t)
         ),
+        rejected=summary.rejected,
     )
 
 
 def contractor_cards(
     session: Session, worker_id: int, t: Strings, query: str = "", kind: str | None = None
 ) -> list[ContractorCard]:
-    """Cards for her contractors, or (karkhana mode, kind="karigar") his karigars."""
+    """Cards for her contractors, or (karkhana mode, kind="karigar") his karigars.
+    The search matches any spelling of the name; cards show the one in her script."""
     wanted = query.strip().casefold()
-    cards = [
-        contractor_card(ledger, t)
+    found = [
+        ledger
         for ledger in load_ledgers(session, worker_id)
-        if wanted in ledger.contractor.name.casefold() and kind in (None, ledger.kind)
+        if any(wanted in n.casefold() for n in names.spellings(ledger.contractor))
+        and kind in (None, ledger.kind)
     ]
+    cards = [contractor_card(x, t) for x in names.localized(found, t["_lang"])]
     return sorted(cards, key=lambda c: (-c.due, c.name))
 
 
@@ -230,14 +248,21 @@ def _bar(b: le.BatchIn) -> tuple[int, int, int]:
 
 def _batch_rows(ledger: ContractorLedger) -> list[BatchRow]:
     flagged: dict[int, str] = {}
+    kept: dict[int, int] = {}
+    cuts: dict[int, tuple[Decimal, Decimal]] = {}
     for a in al.contractor_alerts(ledger.id, ledger.batch_inputs()):
         if a.batch_id is not None and a.batch_id not in flagged:
             flagged[a.batch_id] = a.severity.value
+        if isinstance(a, al.UnreturnedMaterial):
+            kept[a.batch_id] = a.pieces
+        if isinstance(a, al.RateCut) and a.batch_id is not None:
+            cuts[a.batch_id] = (a.previous_rate, a.new_rate)
     return [
         BatchRow(
             id=b.id, date=b.on, item=b.item, pieces_in=b.pieces_in, returned=le.returned(b),
             rejected=le.rejected(b), pending=le.pending(b), rate=b.rate, earned=le.earned(b),
-            bar=_bar(b), alert_severity=flagged.get(b.id),
+            bar=_bar(b), alert_severity=flagged.get(b.id), material_out=kept.get(b.id, 0),
+            rate_cut=cuts.get(b.id),
         )
         for b in sorted(ledger.batch_inputs(), key=lambda b: (b.on, b.id), reverse=True)
     ]  # fmt: skip
@@ -249,16 +274,19 @@ def contractor_detail(
     ledger = next((x for x in load_ledgers(session, worker_id) if x.id == contractor_id), None)
     if ledger is None:
         return None
+    ledger = names.localized([ledger], t["_lang"])[0]
     payments = [
         PaymentRow(p.date, p.amount, p.deduction_amount, p.deduction_reason, p.deduction_agreed)
         for p in sorted(ledger.payments, key=lambda p: (p.date, p.id or 0), reverse=True)
     ]
+    card, alerts = contractor_card(ledger, t), alert_views(ledger, t)
     return ContractorDetail(
-        card=contractor_card(ledger, t),
+        card=card,
         summary=le.summarize(ledger.batch_inputs(), ledger.payment_inputs()),
-        alerts=alert_views(ledger, t),
+        alerts=alerts,
         batches=_batch_rows(ledger),
         payments=payments,
+        speech=" ".join([card.speech, *(a.speech for a in alerts if a.speech)]),
     )
 
 
@@ -303,8 +331,13 @@ def top_alerts(alerts: list[AlertView], limit: int = 2) -> list[AlertView]:
     return sorted(picked[:limit], key=lambda a: a.severity != al.Severity.DANGER.value)
 
 
-def home_view(session: Session, worker_id: int, worker_name: str, t: Strings) -> HomeView:
-    ledgers = load_ledgers(session, worker_id)
+def home_view(
+    session: Session, worker_id: int, worker_name: str, t: Strings,
+    ledgers: list[ContractorLedger] | None = None,
+) -> HomeView:  # fmt: skip
+    """`ledgers`: already loaded (and put in her script) by the caller, else loaded here."""
+    if ledgers is None:
+        ledgers = names.localized(load_ledgers(session, worker_id), t["_lang"])
     cards = [contractor_card(x, t) for x in ledgers]
     alerts = top_alerts([a for x in ledgers for a in alert_views(x, t)])
     activity = [pair for x in ledgers for pair in _activity(x, t)]
@@ -317,4 +350,5 @@ def home_view(session: Session, worker_id: int, worker_name: str, t: Strings) ->
         alerts=alerts[:2],
         recent=[row for _, row in activity[:5]],
         speech=speech.total_due(total_due, speech_strings(t)),
+        dues=sorted((c for c in cards if c.due > 0), key=lambda c: (-c.due, c.name)),
     )

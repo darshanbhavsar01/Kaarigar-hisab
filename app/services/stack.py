@@ -16,6 +16,7 @@ from pydantic import BaseModel
 
 from app.i18n import Strings
 from app.i18n.date_words import DIGITS
+from app.i18n.number_words import parse_spoken_number
 from app.ledger.engine import ZERO
 from app.models import (
     Batch,
@@ -81,6 +82,9 @@ StackOutcome = StackAsk | StackReady | Notice
 
 
 CHOICES = ("contractor_id", "order_id", "batch_id", "material_id")
+# Questions answered with a number: the Ask screen shows a number pad, and the answer
+# is read in Python (number_words), never sent back to the AI.
+NUMERIC_FIELDS = frozenset({"pieces", "rate", "amount", "quantity"})
 
 
 def new_stack(
@@ -244,8 +248,7 @@ def _typed_value(
 ) -> str | None:
     match field:
         case "pieces" | "rate" | "amount" | "quantity":
-            found = NUMBER.search(text)
-            return found.group(0) if found else None
+            return parse_spoken_number(text)
         case "item" | "material":
             return text or None
         case "contractor_id":

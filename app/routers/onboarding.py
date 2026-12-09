@@ -8,7 +8,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from app.auth import accounts
 from app.db import DbSession
-from app.i18n import LANGUAGES, get_strings
+from app.i18n import LANGUAGE_SPOKEN, LANGUAGES, get_strings, speech_strings
 from app.models import Account
 from app.seed import seed_demo, seed_karkhana_demo
 from app.web import (
@@ -36,32 +36,35 @@ def choose_language(request: Request, session: DbSession) -> Response:
         return RedirectResponse(accounts.home_path(account), status_code=303)
     titles = [get_strings(code)["choose_language"] for code, _ in LANGUAGES]
     return render(
-        request, "pages/onboarding_language.html", "hinglish", languages=LANGUAGES, titles=titles
-    )
+        request, "pages/onboarding_language.html", "hinglish", languages=LANGUAGES, titles=titles,
+        spoken=LANGUAGE_SPOKEN,
+    )  # fmt: skip
 
 
 @router.get("/name", response_class=HTMLResponse)
 def enter_name(request: Request, account: CurrentAccount, lang: str = "") -> Response:
     if account.role:
         return RedirectResponse(accounts.home_path(account), status_code=303)
-    return render(request, "pages/onboarding_name.html", _valid_lang(lang or account.language),
-                  kinds=list(accounts.PROFILE_KINDS))  # fmt: skip
+    lang = _valid_lang(lang or account.language)
+    ts = speech_strings(get_strings(lang))  # the two spoken prompts, in the voice's language
+    return render(request, "pages/onboarding_name.html", lang, kinds=list(accounts.PROFILE_KINDS),
+                  say_name=ts["onb_hello"], say_sheth=ts["onb_sheth_prompt"])  # fmt: skip
 
 
 @router.post("")
 def create_profile(
     account: CurrentAccount, session: DbSession,
     lang: Annotated[str, Form()], name: Annotated[str, Form()],
-    mode: Annotated[str, Form()] = "karigar",
+    mode: Annotated[str, Form()] = "karigar", sheth: Annotated[str, Form()] = "",
 ) -> RedirectResponse:  # fmt: skip
-    """First login only: her name and whether she keeps her own book, runs a karkhana,
-    or receives hisaab from karigars (the contractor portal)."""
+    """First login only: her name, whether she keeps her own book, runs a karkhana, or
+    receives hisaab from karigars (the contractor portal), and (optional) her sheth."""
     if account.role:
         return RedirectResponse(accounts.home_path(account), status_code=303)
     lang, name = _valid_lang(lang), accounts.clean_name(name)
     if not name:
         return RedirectResponse(f"/onboarding/name?lang={lang}", status_code=303)
-    accounts.complete_profile(session, account, name, lang, mode)
+    accounts.complete_profile(session, account, name, lang, mode, accounts.clean_name(sheth))
     return RedirectResponse(accounts.home_path(account), status_code=303)
 
 

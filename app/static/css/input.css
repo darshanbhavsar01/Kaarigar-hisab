@@ -39,12 +39,27 @@
   --color-warning-soft: #fff6e5;
   --color-danger: #b91c1c;
   --color-danger-soft: #fdecec;
+  /* Contractor avatars: a fixed colour per person; none of them is red, amber or green,
+     which carry meaning (money at risk, rate cut, paid). */
+  --color-av-1: #3730a3;
+  --color-av-2: #0f766e;
+  --color-av-3: #7e22ce;
+  --color-av-4: #be185d;
+  --color-av-5: #0369a1;
+  --color-av-6: #475569;
+  /* Listening screen background and the "still at home" part of batch bars */
+  --color-night: #1e1b4b;
+  --color-home: #d6d3cd;
   /* WhatsApp-like preview of the shared statement */
   --color-wa-chat: #e7f3e4;
   --color-wa-bubble: #d9fdd3;
 
   --font-sans: "Inter", "Noto Sans Gujarati", "Noto Sans Devanagari", system-ui, sans-serif;
 
+  /* Her money on Home and the key number on the confirm sheet */
+  --text-hero: 52px;
+  --text-hero--line-height: 56px;
+  --text-hero--font-weight: 700;
   --text-display: 36px;
   --text-display--line-height: 40px;
   --text-display--font-weight: 600;
@@ -86,5 +101,27 @@
       transition-duration: 0ms !important;
       animation-duration: 0ms !important;
     }
+  }
+}
+
+/* Listening screen: five bars that move only while Wispr Flow is typing into the box
+   (the template shows them then); a still screen never pretends to be recording. */
+@layer components {
+  .wave > span {
+    display: block;
+    width: 6px;
+    height: 32px;
+    border-radius: 9999px;
+    background: #ffffff;
+    animation: wave 0.9s ease-in-out infinite;
+    transform-origin: center;
+  }
+  .wave > span:nth-child(2) { animation-delay: 0.15s; }
+  .wave > span:nth-child(3) { animation-delay: 0.3s; }
+  .wave > span:nth-child(4) { animation-delay: 0.45s; }
+  .wave > span:nth-child(5) { animation-delay: 0.6s; }
+  @keyframes wave {
+    0%, 100% { transform: scaleY(0.3); }
+    50% { transform: scaleY(1); }
   }
 }

@@ -28,6 +28,12 @@ from app.models import (
 
 DEMO_NAME = "Sunita ben"
 DEMO_AREA = "Ahmedabad"
+# Names in her script (Gujarati, Devanagari) for the demo book: name -> (gu, hi).
+DEMO_SCRIPT_NAMES = {
+    DEMO_NAME: ("સુનીતા બેન", "सुनीता बेन"),
+    "Rameshbhai": ("રમેશભાઈ", "रमेशभाई"),
+    "Sethji": ("શેઠજી", "सेठजी"),
+}
 
 # Anonymous sample workers in the same cluster, so the organiser view (which hides any
 # group under 3 workers) has something to show. Each line:
@@ -53,22 +59,37 @@ def seed_demo(session: Session, today: dt.date | None = None) -> Worker:
     if existing:
         if existing.area is None:  # demo created before Phase 7
             existing.area, existing.share_with_organiser = DEMO_AREA, True
-            session.add(existing)
-            session.commit()
+        if existing.display_name_gu is None:  # demo created before names in her script
+            _name_in_her_script(session, existing)
+        session.add(existing)
+        session.commit()
         return existing
     today = today or dt.date.today()
     # Hinglish so judges can read it; Settings switches to Gujarati in one tap.
     # Shares with the organiser so the demo organiser view has her numbers too.
     # A UPI ID so the hisaab link she sends shows a pay-by-UPI QR in the demo.
+    # The munim speaks on opening in the demo; a real user turns that on herself.
     worker = Worker(name=DEMO_NAME, language="hinglish", is_demo=True, area=DEMO_AREA,
-                    share_with_organiser=True, upi_id="sunitaben@okbank")  # fmt: skip
+                    share_with_organiser=True, upi_id="sunitaben@okbank",
+                    munim_autospeak=True)  # fmt: skip
     session.add(worker)
     session.flush()
     assert worker.id is not None
     _seed_rameshbhai(session, worker.id, today)
     _seed_sethji(session, worker.id, today)
+    _name_in_her_script(session, worker)
     session.commit()
     return worker
+
+
+def _name_in_her_script(session: Session, worker: Worker) -> None:
+    """Fill the Gujarati / Devanagari names of the demo book (Sunita and her contractors)."""
+    worker.display_name_gu, worker.display_name_hi = DEMO_SCRIPT_NAMES[DEMO_NAME]
+    worker.munim_autospeak = True
+    for c in session.exec(select(Contractor).where(Contractor.worker_id == worker.id)).all():
+        if c.name in DEMO_SCRIPT_NAMES:
+            c.display_name_gu, c.display_name_hi = DEMO_SCRIPT_NAMES[c.name]
+            session.add(c)
 
 
 def _days_ago(today: dt.date, n: int) -> dt.date:

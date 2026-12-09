@@ -6,7 +6,7 @@ import datetime as dt
 from sqlmodel import Session, select
 
 from app.config import get_settings
-from app.models import Account, Worker
+from app.models import Account, Contractor, Worker
 
 MAX_NAME = 60
 # Profile choice -> (account role, book mode). Karigar and karkhana are both a Worker book.
@@ -66,11 +66,19 @@ def clean_name(name: str) -> str:
     return " ".join(name.split())[:MAX_NAME]
 
 
-def complete_profile(session: Session, account: Account, name: str, lang: str, kind: str) -> None:
-    """The step after the first login: her name and what she does. A worker gets a book."""
+def complete_profile(
+    session: Session, account: Account, name: str, lang: str, kind: str, sheth: str = ""
+) -> None:
+    """The step after the first login: her name and what she does. A worker gets a book;
+    a karigar who said her sheth's name gets him as her first contractor, kept as said
+    (Gujarati or Devanagari script stays as it is)."""
     role, mode = PROFILE_KINDS.get(kind, PROFILE_KINDS["karigar"])
     account.name, account.language, account.role = name, lang, role
     session.add(account)
     if mode is not None:
-        session.add(Worker(account_id=account.id, name=name, language=lang, mode=mode))
+        worker = Worker(account_id=account.id, name=name, language=lang, mode=mode)
+        session.add(worker)
+        session.flush()
+        if mode == "karigar" and sheth and worker.id is not None:
+            session.add(Contractor(worker_id=worker.id, name=sheth))
     session.commit()

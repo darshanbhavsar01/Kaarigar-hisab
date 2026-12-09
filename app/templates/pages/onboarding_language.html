@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "partials/ui.html" import icon %}
+{% from "partials/ui.html" import icon, suno %}
 {% block content %}
 <section class="pt-12">
   <p class="text-label font-medium text-brand">{{ t.app_name }}</p>
@@ -7,13 +7,16 @@
     {% for title in titles %}<span class="block">{{ title }}</span>{% endfor %}
   </h1>
   <ul class="mt-8 space-y-3">
+    {# Each language: a big button with its name in its own script, and a speaker that
+       says the name aloud in that language. #}
     {% for code, native in languages %}
-    <li>
+    <li class="flex items-stretch gap-2">
       <a href="/login?lang={{ code }}"
-         class="flex min-h-20 items-center justify-between rounded-card border border-border bg-surface px-5 text-h1 font-semibold hover:border-brand focus-visible:outline-2 focus-visible:outline-brand">
+         class="flex min-h-20 flex-1 items-center justify-between rounded-card border border-border bg-surface px-5 text-h1 font-semibold hover:border-brand focus-visible:outline-2 focus-visible:outline-brand">
         <span lang="{{ 'hi-Latn' if code == 'hinglish' else code }}">{{ native }}</span>
         <span class="text-text-muted">{{ icon("chevron-right") }}</span>
       </a>
+      {{ suno(spoken[code], t, compact=true, voice=code, cls="min-w-16") }}
     </li>
     {% endfor %}
   </ul>

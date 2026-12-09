@@ -1,27 +1,87 @@
-{% from "partials/ui.html" import icon, you_said %}
-{# Ask-back: ONE question. Tapping a chip answers it directly; typing in the composer
-   sends the answer together with the original sentence (the hidden draft input belongs
-   to the composer form via form="composer"). #}
-<div x-data class="mb-2 rounded-card border border-brand bg-surface p-4 shadow-[0_8px_24px_rgba(28,27,26,0.08)]">
-  <input type="hidden" name="draft" value="{{ draft }}" form="composer">
-  <div class="flex items-start justify-between gap-3">
-    <p class="text-h2 font-semibold">{% if step %}<span class="num mr-2 text-label font-medium text-text-muted">{{ step }}</span>{% endif %}{{ ask.question }}</p>
-    <button type="button" @click="$root.remove()"
-            class="-mr-2 -mt-2 inline-flex min-h-12 min-w-12 items-center justify-center text-caption text-text-muted">
-      {{ t.close }}
+{% from "partials/ui.html" import icon, suno, event_icon, event_tone %}
+{# Ask screen: ONE missing value, one question, read aloud as it opens (it follows her
+   tap, so the browser allows the sound). She answers by:
+   - a chip (contractor, yes/no, the suggested count) -> /compose/answer, or
+   - the number pad (counts, rupees) or speaking into the box (Wispr Flow) -> /compose/reply,
+     where Python reads the number; no clear number brings this same question back.
+   Alpine: `n` is the number typed on the pad (a string), `speaking` shows the box. #}
+<div x-data="{ n: '', speaking: {{ 'false' if numeric else 'true' }} }"
+     class="fixed inset-0 z-40 overflow-y-auto bg-bg" role="dialog" aria-modal="true" aria-labelledby="ask-question">
+  <form hx-post="/compose/reply" hx-target="#compose-result" hx-disabled-elt="find button[type=submit]"
+        class="mx-auto flex min-h-full max-w-[480px] flex-col px-4 pb-6">
+    <input type="hidden" name="draft" value="{{ draft }}">
+    <div class="flex items-center justify-between pt-3">
+      <button type="button" @click="$root.remove()" aria-label="{{ t.close }}"
+              class="-ml-2 inline-flex size-12 items-center justify-center rounded-full text-text-muted">{{ icon("x") }}</button>
+      {% if step %}<span class="num text-label font-medium text-text-muted">{{ step }}</span>{% endif %}
+    </div>
+
+    {% if heard %}
+    <section class="mt-2 flex items-start gap-3 rounded-card border border-border bg-surface p-3" aria-label="{{ t.ask_you_said }}">
+      <span class="{{ event_tone(kind) }}">{{ event_icon(kind) }}</span>
+      <div class="min-w-0">
+        <p class="text-caption font-medium text-text-muted">{{ t.ask_you_said }}</p>
+        <p class="text-body">“{{ heard }}”</p>
+      </div>
+    </section>
+    {% endif %}
+
+    <div class="mt-5 flex items-start justify-between gap-3">
+      <h2 id="ask-question" class="text-h1 font-semibold">{{ ask.question }}</h2>
+      {{ suno(spoken, t, autoplay=true, compact=true) }}
+    </div>
+    {% if unclear %}<p role="alert" class="mt-2 rounded-card bg-warning-soft px-4 py-2 text-body">{{ t.ask_unclear }}</p>{% endif %}
+    <p class="mt-1 text-label text-text-muted">{{ t.ask_say_or_tap if numeric else t.ask_say_or_pick }}</p>
+
+    {% if ask.chips %}
+    <div class="mt-3 flex flex-wrap gap-3">
+      {% for chip in ask.chips %}
+      <button type="button" hx-post="/compose/answer" hx-target="#compose-result"
+              hx-vals='{{ {"draft": draft, "field": ask.field, "value": chip.value} | tojson }}'
+              class="num min-h-12 rounded-full border border-border bg-surface px-5 text-body font-semibold hover:border-brand">
+        {{ chip.label }}
+      </button>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    {% if numeric %}
+    <input type="hidden" name="pad" :value="n">
+    <p class="num mt-4 flex min-h-20 items-center justify-center rounded-card border border-border bg-surface text-hero"
+       aria-live="polite" x-text="n || '–'">–</p>
+    {# 3 x 4 pad. Rates can have paise, so their last key is "." instead of "00". #}
+    {% set last = "." if ask.field in ("rate", "quantity") else "00" %}
+    <div class="mt-3 grid grid-cols-3 gap-2">
+      {% for key in ["1", "2", "3", "4", "5", "6", "7", "8", "9"] %}
+      <button type="button" @click="n = (n + '{{ key }}').slice(0, 7)"
+              class="num min-h-14 rounded-btn border border-border bg-surface text-h1 font-semibold">{{ key }}</button>
+      {% endfor %}
+      <button type="button" @click="n = n.slice(0, -1)" aria-label="{{ t.key_backspace }}"
+              class="inline-flex min-h-14 items-center justify-center rounded-btn border border-border bg-surface text-text-muted">{{ icon("delete") }}</button>
+      <button type="button" @click="n = (n + '0').slice(0, 7)"
+              class="num min-h-14 rounded-btn border border-border bg-surface text-h1 font-semibold">0</button>
+      <button type="button" @click="n = (n + '{{ last }}').slice(0, 7)"
+              class="num min-h-14 rounded-btn border border-border bg-surface text-h1 font-semibold">{{ last }}</button>
+    </div>
+    {% endif %}
+
+    {# Speaking: Wispr Flow types her answer into this box. #}
+    <div class="mt-4 flex items-center gap-3">
+      <button type="button" @click="speaking = true; n = ''; $nextTick(() => $refs.said.focus())" aria-label="{{ t.speak_answer }}"
+              class="inline-flex size-14 shrink-0 items-center justify-center rounded-full bg-brand text-white ring-4 ring-brand-soft">{{ icon("mic") }}</button>
+      <label for="ask-said" class="sr-only">{{ t.speak_answer }}</label>
+      <textarea id="ask-said" x-ref="said" x-show="speaking" {{ 'x-cloak' if numeric }} name="said" rows="1" maxlength="200"
+                placeholder="{{ t.ask_answer_placeholder }}"
+                @keydown.enter="if (!$event.shiftKey && !$event.isComposing) { $event.preventDefault(); $el.form.requestSubmit() }"
+                class="block min-h-14 w-full resize-none rounded-btn border border-border bg-surface px-4 py-3 text-h2 focus:border-brand focus:outline-none"></textarea>
+      <span x-show="!speaking" class="text-label text-text-muted">{{ t.speak_answer }}</span>
+    </div>
+
+    <div class="min-h-6 flex-1"></div>
+    <button type="submit"
+            class="inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-btn bg-brand text-h2 font-semibold text-white disabled:opacity-70">
+      {{ t.ask_next }}{{ icon("chevron-right") }}
     </button>
-  </div>
-  {{ you_said(heard, t) }}
-  {% if ask.chips %}
-  <div class="mt-3 flex flex-wrap gap-3">
-    {% for chip in ask.chips %}
-    <button type="button" hx-post="/compose/answer" hx-target="#compose-result"
-            hx-vals='{{ {"draft": draft, "field": ask.field, "value": chip.value} | tojson }}'
-            class="num min-h-12 rounded-full border border-border bg-bg px-5 text-body font-semibold hover:border-brand">
-      {{ chip.label }}
-    </button>
-    {% endfor %}
-  </div>
-  {% endif %}
+  </form>
 </div>
 <div id="sheet-root" hx-swap-oob="true"></div>

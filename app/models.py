@@ -94,6 +94,11 @@ class Worker(SQLModel, table=True):
     # Phase 11: "karigar" keeps her own book; "karkhana" runs a workshop ("Malik" in the UI).
     mode: str = Field(default="karigar", sa_column_kwargs={"server_default": text("'karigar'")})
     business_name: str | None = None  # karkhana: shown on bills, e.g. "Ramesh Embroidery Works"
+    # Her name in her own script, shown instead of `name` in that language.
+    display_name_gu: str | None = None
+    display_name_hi: str | None = None
+    # Phones are shared: the munim reads her dues aloud on opening only if she turns it on.
+    munim_autospeak: bool = Field(default=False, sa_column_kwargs={"server_default": "0"})
     created_at: dt.datetime = Field(default_factory=utcnow)
 
 
@@ -108,6 +113,10 @@ class Contractor(SQLModel, table=True):
     # Batch / Return / Rejection / Payment maths; only the labels change direction.
     kind: str = Field(default="contractor",
                       sa_column_kwargs={"server_default": text("'contractor'")})  # fmt: skip
+    # The name in Gujarati / Devanagari script, shown instead of `name` in that language.
+    # `name` stays what she first said, so matching and statements keep working.
+    display_name_gu: str | None = None
+    display_name_hi: str | None = None
     created_at: dt.datetime = Field(default_factory=utcnow)
 
 

@@ -1,8 +1,11 @@
 {% extends "base.html" %}
 {% from "partials/ui.html" import icon, status_pill, due_amount, alert_banner, suno %}
 {% block title %}{{ d.card.name }} · {{ t.app_name }}{% endblock %}
-{% block bottom_pad %}pb-64{% endblock %}
+{% block bottom_pad %}{{ 'pb-64' if book == 'karkhana' else 'pb-60' }}{% endblock %}
 {% block content %}
+{% if book != "karkhana" %}
+{% include "partials/sheth_detail.html" %}
+{% else %}
 <a href="/contractors{{ '?kind=karigar' if book == 'karkhana' else '' }}" class="mt-4 inline-flex min-h-12 items-center text-label font-medium text-text-muted">
   {{ icon("chevron-left", "size-5") }}{{ t.back }}
 </a>
@@ -118,5 +121,9 @@
   <p class="mt-3 text-body text-text-muted">{{ t.no_payments }}</p>
   {% endif %}
 </section>
+{% endif %}
 {% endblock %}
-{% block composer %}{% include "partials/composer.html" %}{% endblock %}
+{% block composer %}
+{% if book == "karkhana" %}{% include "partials/composer.html" %}
+{% else %}{% set tiles = false %}{% include "partials/voice_dock.html" %}{% endif %}
+{% endblock %}
