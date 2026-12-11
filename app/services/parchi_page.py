@@ -7,6 +7,7 @@ from decimal import Decimal
 
 from sqlmodel import Session
 
+from app import clock
 from app.i18n import Strings, speech_strings
 from app.models import ShareLink, Worker
 from app.services import sharing, speech, upi
@@ -44,9 +45,9 @@ def public_parchi(session: Session, link: ShareLink, t: Strings) -> PublicParchi
         worker=snap.worker, contractor=snap.contractor, earned=speech.money(snap.earned, ts),
         paid=speech.money(snap.paid, ts), due=speech.money(due, ts),
     )  # fmt: skip
-    responded = sharing.aware(link.responded_at).date() if link.responded_at else None
+    responded = clock.local_date(link.responded_at) if link.responded_at else None
     return PublicParchi(
-        snap=snap, due=due, sent_on=sharing.aware(link.created_at).date(), response=link.response,
+        snap=snap, due=due, sent_on=clock.local_date(link.created_at), response=link.response,
         responded_on=responded, due_now=due_now, upi_uri=uri,
         qr_svg=upi.qr_svg(uri) if uri else None,
         claim_open=sharing.open_claim(session, link) is not None, speech=said,
@@ -92,12 +93,12 @@ def public_bill(session: Session, link: ShareLink, t: Strings) -> PublicBill:
         quantity=snap["quantity"],
         balance=speech.money(balance, ts),
     )
-    responded = sharing.aware(link.responded_at).date() if link.responded_at else None
+    responded = clock.local_date(link.responded_at) if link.responded_at else None
     return PublicBill(
         seller=snap["seller"], buyer=snap["buyer"], item=snap["item"], quantity=snap["quantity"],
         rate=Decimal(snap["rate"]), total=Decimal(snap["total"]),
         received=Decimal(snap["received"]), balance=balance,
-        due=dt.date.fromisoformat(snap["due"]), sent_on=sharing.aware(link.created_at).date(),
+        due=dt.date.fromisoformat(snap["due"]), sent_on=clock.local_date(link.created_at),
         response=link.response, responded_on=responded, due_now=due_now, upi_uri=uri,
         qr_svg=upi.qr_svg(uri) if uri else None,
         claim_open=sharing.open_claim(session, link) is not None, speech=said,

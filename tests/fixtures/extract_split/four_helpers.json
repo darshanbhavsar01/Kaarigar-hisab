@@ -1,0 +1,24 @@
+{
+  "text": "150 piece Asha ko, 50 Meena ko, 20 Rekha ko aur 80 Kamla ben ko",
+  "output": {
+    "shares": [
+      {
+        "helper": "Asha",
+        "pieces": 150
+      },
+      {
+        "helper": "Meena",
+        "pieces": 50
+      },
+      {
+        "helper": "Rekha",
+        "pieces": 20
+      },
+      {
+        "helper": "Kamla ben",
+        "pieces": 80
+      }
+    ],
+    "language_detected": "hinglish"
+  }
+}

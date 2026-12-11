@@ -7,6 +7,7 @@ takes from a contractor, so it reuses compose's resolvers with his wording.
 
 import datetime as dt
 
+from app import clock
 from app.i18n import Strings, format_date
 from app.i18n.numbers import format_qty
 from app.ledger import engine as le
@@ -32,7 +33,7 @@ def _words(t: Strings, who: str) -> Strings:
 def resolve(
     draft: Draft, ledgers: list[ContractorLedger], t: Strings, today: dt.date | None = None
 ) -> Outcome:
-    today = today or dt.date.today()
+    today = today or clock.today()
     karigars = [x for x in ledgers if x.kind == "karigar"]
     buyers = [x for x in ledgers if x.kind == "buyer"]
     match draft.event.event_type:
@@ -40,7 +41,7 @@ def resolve(
             outcome = _order(draft, buyers, t, today)
         case "work_given" | "material_received":
             outcome = _work_given(draft, karigars, buyers, t)
-        case "work_returned" | "rejected":
+        case "work_returned" | "rejected" | "work_handed_back":
             outcome = compose._work(draft, karigars, _words(t, "karigar"))
         case "payment":
             outcome = _kind(compose._payment(draft, karigars, _words(t, "karigar")), "karigar")

@@ -1,9 +1,10 @@
 {% extends "base.html" %}
-{% from "partials/ui.html" import icon, empty_state %}
+{% from "partials/ui.html" import icon, activity_row, empty_state, more_link %}
 {% block bottom_pad %}pb-64{% endblock %}
 {% block content %}
-{# Karkhana Home: what buyers owe him (Lena), what he owes karigars (Dena), orders in
-   trouble first, then recent activity. Every number comes from app/ledger. #}
+{# Karkhana Home: what buyers owe him (Lena), what he owes karigars (Dena), the two most
+   urgent things, then the last few entries. Every full list is one tap away. Every
+   number comes from app/ledger. #}
 <header class="pt-8">
   <h1 class="text-h1 font-semibold">{{ t.greeting_malik.format(name=view.name) }}</h1>
   <p class="text-label text-text-muted">{{ today | fdate(lang) }}</p>
@@ -13,29 +14,26 @@
 
 <section class="mt-6 rounded-card border border-border bg-surface p-5" aria-label="{{ t.lena }} / {{ t.dena }}">
   {# The brief above already speaks these two numbers, so no second Suno here. #}
-  <div>
-    <dl class="grid grid-cols-2 gap-3">
-      <div>
-        <dt class="text-label font-medium text-text-muted">{{ t.lena }}</dt>
-        <dd class="num mt-1 text-display text-success">{{ view.lena | inr }}</dd>
-      </div>
-      <div>
-        <dt class="text-label font-medium text-text-muted">{{ t.dena }}</dt>
-        <dd class="num mt-1 text-display">{{ view.dena | inr }}</dd>
-      </div>
-    </dl>
-  </div>
+  <dl class="grid grid-cols-2 gap-3">
+    <div>
+      <dt class="text-label font-medium text-text-muted">{{ t.lena }}</dt>
+      <dd class="num mt-1 text-display text-success">{{ view.lena | inr }}</dd>
+    </div>
+    <div>
+      <dt class="text-label font-medium text-text-muted">{{ t.dena }}</dt>
+      <dd class="num mt-1 text-display">{{ view.dena | inr }}</dd>
+    </div>
+  </dl>
 </section>
-
-{% include "partials/home_links.html" %}
 
 {% include "partials/trust_claims.html" %}
 
-{% if view.materials %}
-<section class="mt-6" aria-labelledby="material-title">
-  <h2 id="material-title" class="text-h2 font-semibold">{{ t.materials_out_title }}</h2>
+{% if view.attention_total %}
+<section class="mt-6" aria-labelledby="risk-title">
+  <h2 id="risk-title" class="text-h2 font-semibold">{{ t.alerts_title }}</h2>
   <ul class="mt-3 space-y-3">
-    {% for m in view.materials %}
+    {% for o in view.top_orders %}<li>{% include "partials/order_card.html" %}</li>{% endfor %}
+    {% for m in view.top_materials %}
     <li>
       <a href="/contractors/{{ m.karigar_id }}" class="flex min-h-14 items-start gap-3 rounded-card border border-warning bg-warning-soft p-4">
         <span class="text-warning">{{ icon("triangle-alert") }}</span>
@@ -44,39 +42,34 @@
     </li>
     {% endfor %}
   </ul>
+  {% if view.attention_total > (view.top_orders | length) + (view.top_materials | length) %}{{ more_link("/alerts", t.see_all_alerts.format(n=view.attention_total)) }}{% endif %}
 </section>
 {% endif %}
 
-{% if view.at_risk %}
-<section class="mt-6" aria-labelledby="risk-title">
-  <h2 id="risk-title" class="text-h2 font-semibold">{{ t.orders_at_risk }}</h2>
-  <ul class="mt-3 space-y-3">
-    {% for o in view.at_risk %}<li>{% include "partials/order_card.html" %}</li>{% endfor %}
-  </ul>
-</section>
+{% if to_chase %}
+<a href="/vasooli" class="mt-4 flex min-h-14 items-center gap-3 rounded-card border border-border bg-surface px-5 text-body font-medium">
+  <span class="text-brand">{{ icon("wallet") }}</span>{{ t.vasooli_open.format(n=to_chase) }}
+  <span class="ml-auto text-text-muted">{{ icon("chevron-right", "size-5") }}</span>
+</a>
 {% endif %}
-
-{% include "partials/trust_replies.html" %}
 
 <section class="mt-6" aria-labelledby="recent-title">
   <h2 id="recent-title" class="text-h2 font-semibold">{{ t.recent_title }}</h2>
   {% if view.recent %}
   <ul class="mt-3 divide-y divide-border rounded-card border border-border bg-surface">
-    {% for row in view.recent %}
-    {% set ico = {"received": "package", "returned": "package-check", "rejected": "package-x", "payment": "banknote", "order": "file-text"}[row.kind] %}
-    <li>
-      <a href="/contractors/{{ row.contractor_id }}" class="flex min-h-14 items-center gap-3 px-4 py-3">
-        <span class="{{ 'text-danger' if row.severity == 'danger' else 'text-text-muted' }}">{{ icon(ico) }}</span>
-        <span class="flex-1 text-body">{{ row.text }}</span>
-        <span class="text-caption text-text-muted">{{ row.date | fdate(lang) }}</span>
-      </a>
-    </li>
-    {% endfor %}
+    {% for row in view.recent %}{{ activity_row(row, lang) }}{% endfor %}
   </ul>
+  {{ more_link("/activity", t.see_all_activity) }}
   {% else %}
   <div class="mt-3">{{ empty_state(t.empty_recent, t.example_phrase_karkhana) }}</div>
   {% endif %}
 </section>
+
+<a href="/more" class="mt-4 flex min-h-14 items-center gap-3 rounded-card border border-border bg-surface px-5">
+  <span class="text-brand">{{ icon("camera") }}</span>
+  <span class="flex-1"><span class="block text-body font-medium">{{ t.more_title }}</span><span class="block text-caption text-text-muted">{{ t.more_sub_karkhana }}</span></span>
+  <span class="text-text-muted">{{ icon("chevron-right", "size-5") }}</span>
+</a>
 {% if trust.toast %}{% set toast_text = trust.toast %}{% include "partials/toast.html" %}{% endif %}
 {% endblock %}
 {% block composer %}{% include "partials/composer.html" %}{% endblock %}

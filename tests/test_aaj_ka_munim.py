@@ -13,6 +13,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlmodel import Session, select
 
+from app import clock
 from app.ai.extract import get_extractor
 from app.ai.prompts import build_system_prompt
 from app.i18n import get_strings
@@ -24,7 +25,7 @@ from app.services.ledger_view import load_ledgers
 from tests.auth_helpers import new_worker
 
 HOME = {"HX-Request": "true", "HX-Current-URL": "http://testserver/"}
-TODAY = dt.date.today()
+TODAY = clock.today()
 FIXTURES = Path(__file__).parent / "fixtures" / "extract_munim"
 BLAME = ("cheat", "theft", "galat", "chor", "dhokha", "wrong")
 
@@ -332,3 +333,15 @@ def test_money_in_answers_is_decimal_exact(owner: TestClient, session: Session) 
 
     scores = karigar_scores(ledgers, TODAY)
     assert scores["Farida"].on_time == D("1.0000") and scores["Meena"].on_time is None
+
+
+def test_queue_says_paid_today_not_zero_days(
+    demo_client: TestClient, voice: Scripted, session: Session
+) -> None:
+    pay = ParsedEvent(event_type="payment", contractor_name="Rameshbhai", amount=100)
+    voice.result = ParsedActions(actions=[pay])
+    sheet = demo_client.post("/compose", data={"text": "x"}, headers=HOME).text
+    token = re.search(r'name="token" value="([^"]+)"', sheet).group(1)  # type: ignore[union-attr]
+    demo_client.post("/compose/confirm", data={"token": token}, headers=HOME)
+    page = html.unescape(demo_client.get("/vasooli").text)
+    assert "₹540 baaki · aaj kuch payment mila" in page and "0 din" not in page

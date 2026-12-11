@@ -51,17 +51,20 @@ class BatchIn:
     on: date
     returns: tuple[ReturnIn, ...] = ()
     rejections: tuple[RejectionIn, ...] = ()
+    # Pieces given back unworked: they leave the batch but earn nothing and are not
+    # rejections, so earnings and rejection % never see them.
+    handbacks: tuple[ReturnIn, ...] = ()
 
     def __post_init__(self) -> None:
         if self.pieces_in <= 0:
             raise LedgerError("pieces_in must be positive")
         if self.rate < 0:
             raise LedgerError("rate cannot be negative")
-        counts = [r.pieces for r in self.returns] + [r.pieces for r in self.rejections]
+        counts = [r.pieces for r in (*self.returns, *self.rejections, *self.handbacks)]
         if any(c <= 0 for c in counts):
-            raise LedgerError("returned and rejected pieces must be positive")
+            raise LedgerError("returned, rejected and handed back pieces must be positive")
         if sum(counts) > self.pieces_in:
-            raise LedgerError("more pieces returned or rejected than received")
+            raise LedgerError("more pieces came back than were received")
 
 
 @dataclass(frozen=True)
@@ -86,8 +89,22 @@ def rejected(batch: BatchIn) -> int:
     return sum(r.pieces for r in batch.rejections)
 
 
+def handed_back(batch: BatchIn) -> int:
+    return sum(r.pieces for r in batch.handbacks)
+
+
 def pending(batch: BatchIn) -> int:
-    return batch.pieces_in - returned(batch) - rejected(batch)
+    return batch.pieces_in - returned(batch) - rejected(batch) - handed_back(batch)
+
+
+def accepted_out_of(total: int, rejected_pieces: int) -> int:
+    """ "111 diye, jisme se 19 reject": the rejected pieces are inside the total, so 92
+    were accepted. Raises when the part is bigger than the whole."""
+    if total <= 0 or rejected_pieces < 0:
+        raise LedgerError("pieces must be positive")
+    if rejected_pieces > total:
+        raise LedgerError("more rejected than given")
+    return total - rejected_pieces
 
 
 def is_open(batch: BatchIn) -> bool:

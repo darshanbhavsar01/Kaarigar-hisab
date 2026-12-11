@@ -10,6 +10,7 @@ from decimal import Decimal
 
 from sqlmodel import Session, col, select
 
+from app import clock
 from app.models import Contractor, ShareLink, Worker
 
 
@@ -48,7 +49,7 @@ def portal_rows(session: Session, phone: str, now: dt.datetime) -> list[PortalRo
     return [
         PortalRow(
             public_id=link.public_id, sender=_sender(link, worker), kind=link.kind,
-            sent_on=link.created_at.date(), amount=_amount(link), response=link.response,
+            sent_on=clock.local_date(link.created_at), amount=_amount(link), response=link.response,
             lang=link.lang, live=link.revoked_at is None and now < link.expires_at,
         )
         for link, worker in session.exec(query).all()

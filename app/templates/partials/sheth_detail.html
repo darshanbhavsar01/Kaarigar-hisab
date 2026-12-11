@@ -51,7 +51,7 @@
       <article class="rounded-card border {{ 'border-danger' if b.alert_severity == 'danger' else 'border-border' }} bg-surface p-4">
         <div class="flex items-start justify-between gap-3">
           <div>
-            <h3 class="text-h2 font-semibold">{{ b.item }}</h3>
+            <h3 class="text-h2 font-semibold"><a href="/batches/{{ b.id }}">{{ b.item }}</a></h3>
             <p class="text-label text-text-muted">{{ b.date | fdate(lang) }} · <span class="num">{{ b.rate | inr(always_paise=True) }}</span> {{ t.per_piece }}</p>
           </div>
           <p class="num text-right text-label text-text-muted">{{ t.batch_earned.format(amount=b.earned | inr) }}</p>
@@ -67,6 +67,7 @@
           <span class="inline-flex items-center gap-1.5"><span class="size-3 rounded-full bg-danger"></span>{{ t.legend_rejected.format(n=b.rejected) }}</span>
           <span class="inline-flex items-center gap-1.5"><span class="size-3 rounded-full bg-home"></span>{{ t.legend_home.format(n=b.pending) }}</span>
         </p>
+        {% if b.handed_back %}<p class="mt-1 text-label text-text-muted">{{ t.label_handed_back }}: <span class="num">{{ b.handed_back }}</span></p>{% endif %}
         {% if b.material_out %}
         <p class="mt-3 flex items-start gap-2 rounded-card bg-danger-soft p-3 text-label text-danger">{{ icon("circle-alert", "size-5") }}{{ t.batch_material_out.format(n=b.material_out) }}</p>
         {% endif %}
@@ -79,6 +80,12 @@
         {% elif badge == "changed_since_agreed" %}
         <span class="mt-2 inline-flex rounded-full bg-warning-soft px-2 py-0.5 text-caption font-medium text-warning">{{ t.badge_changed }}</span>
         {% endif %}
+        {# Sharing the work with fellow workers stays off the main flow: one button. #}
+        {% if b.pending %}
+        <a href="/batches/{{ b.id }}/split" class="mt-3 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-btn border border-border text-label font-medium text-brand">
+          {{ icon("users", "size-5") }}{{ t.split_button }}
+        </a>
+        {% endif %}
       </article>
     </li>
     {% endfor %}
@@ -87,10 +94,12 @@
   <h3 class="mt-5 text-label font-medium text-text-muted">{{ t.batches_done }}</h3>
   <ul class="mt-2 divide-y divide-border rounded-card border border-border bg-surface">
     {% for b in done_batches %}
-    <li class="flex min-h-12 items-center gap-2 px-4 py-2 text-label">
-      <span class="text-success">{{ icon("check", "size-5") }}</span>
-      <span class="num flex-1">{{ b.item }} · {{ b.pieces_in }} × {{ b.rate | inr(always_paise=True) }}</span>
-      <span class="num font-semibold">{{ b.earned | inr }}</span>
+    <li>
+      <a href="/batches/{{ b.id }}" class="flex min-h-12 items-center gap-2 px-4 py-2 text-label">
+        <span class="text-success">{{ icon("check", "size-5") }}</span>
+        <span class="num flex-1">{{ b.item }} · {{ b.pieces_in }} × {{ b.rate | inr(always_paise=True) }}</span>
+        <span class="num font-semibold">{{ b.earned | inr }}</span>
+      </a>
     </li>
     {% endfor %}
   </ul>
@@ -100,8 +109,9 @@
 <section class="mt-6" aria-labelledby="payments-title">
   <h2 id="payments-title" class="text-h2 font-semibold">{{ t.payments_title }}</h2>
   {% if d.payments %}
+  {% macro payment_rows(rows) %}
   <ul class="mt-3 divide-y divide-border rounded-card border border-border bg-surface">
-    {% for p in d.payments %}
+    {% for p in rows %}
     <li class="flex min-h-14 items-center gap-3 px-4 py-3">
       <span class="text-success">{{ icon("banknote") }}</span>
       <div class="flex-1">
@@ -116,6 +126,14 @@
     </li>
     {% endfor %}
   </ul>
+  {% endmacro %}
+  {{ payment_rows(d.payments[:3]) }}
+  {% if d.payments | length > 3 %}
+  <details class="mt-2">
+    <summary class="inline-flex min-h-12 cursor-pointer list-none items-center text-label font-medium text-brand">{{ t.more_payments.format(n=d.payments | length - 3) }}</summary>
+    {{ payment_rows(d.payments[3:]) }}
+  </details>
+  {% endif %}
   {% else %}
   <p class="mt-3 text-body text-text-muted">{{ t.no_payments }}</p>
   {% endif %}

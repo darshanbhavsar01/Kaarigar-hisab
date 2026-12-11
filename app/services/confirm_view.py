@@ -3,6 +3,7 @@
 import dataclasses
 import datetime as dt
 
+from app import clock
 from app.i18n import Strings, format_date, speech_strings
 from app.i18n.numbers import format_inr, format_percent, format_qty
 from app.ledger import alerts as al
@@ -10,6 +11,7 @@ from app.ledger import engine as le
 from app.schemas import AlertView, ConfirmCard, ConfirmRow, ConfirmView
 from app.services import names, speech
 from app.services.compose import PendingEvent
+from app.services.duplicates import is_repeat
 from app.services.karkhana_view import estimate
 from app.services.ledger_view import ContractorLedger, alert_text, batch_labels
 from app.services.stack import Step, depends_on, simulate
@@ -25,12 +27,14 @@ TITLES = {
     "order_cost": ("title_cost", "wallet"),
     "material_issued": ("title_material_issued", "package"),
     "material_back": ("title_material_back", "package-check"),
+    "work_handed_back": ("title_handed_back", "package"),
 }
 # His book: the same events seen from the karkhana's side.
 KARKHANA_TITLES = {
     ("material_received", "karigar"): ("title_given", "package"),
     ("work_returned", "karigar"): ("title_returned_by", "package-check"),
     ("rejected", "karigar"): ("title_rejected_by_him", "package-x"),
+    ("work_handed_back", "karigar"): ("title_handed_back_by", "package"),
     ("payment", "karigar"): ("title_paid_out", "banknote"),
     ("payment", "buyer"): ("title_paid_in", "banknote"),
 }
@@ -44,12 +48,14 @@ def _side(p: PendingEvent, ledger: ContractorLedger | None) -> str:
 def build_confirm(
     steps: list[Step], t: Strings, lang: str, token: str, text: str,
     today: dt.date | None = None, note: str | None = None,
-    final: list[ContractorLedger] | None = None,
+    final: list[ContractorLedger] | None = None, warning: tuple[str, str] | None = None,
 ) -> ConfirmView:  # fmt: skip
     """One sheet for every action of the sentence; one read-back that ends with one
-    question ("Sahi hai?" / "Sab sahi hai?")."""
-    today = today or dt.date.today()
-    cards, spoken, shown, ts = [], [], [], speech_strings(t)
+    question ("Sahi hai?" / "Sab sahi hai?"). `warning`: (shown, spoken) text about a
+    problem she must hear first, e.g. a number she said that went into no entry."""
+    today = today or clock.today()
+    cards, shown, ts = [], [], speech_strings(t)
+    spoken: list[str] = [warning[1]] if warning else []  # the sheet shows it in its own box
     for step in steps:
         card = _card(step, t, lang, today, len(steps), final or step.ledgers)
         cards.append(card)
@@ -58,7 +64,8 @@ def build_confirm(
     last = "say_all_correct" if len(steps) > 1 else "say_is_correct"
     return ConfirmView(token=token, cards=cards, edit_text=text,
                        speech=" ".join([*spoken, ts[last]]), note=note,
-                       readback=" ".join([*shown, t[last]]))  # fmt: skip
+                       readback=" ".join([*shown, t[last]]),
+                       warning=warning[0] if warning else None)  # fmt: skip
 
 
 def _card(
@@ -86,6 +93,7 @@ def _card(
         batch_line=_batch_line(pending, ledger, t, lang),
         alerts=_alerts(pending, ledger, t),
         deduction_question=pending.deduction > 0,
+        repeat=is_repeat(pending, ledgers, today),
         date_label=format_date(when, lang) if when and when != today else None,
         depends_note=t["depends_note"].format(base=base + 1) if base is not None else None,
         kind=pending.kind,
@@ -175,7 +183,11 @@ def _rows(
                 )
             )
         return rows
+    if p.kind == "work_handed_back":
+        return [ConfirmRow(str(p.pieces), t["label_handed_back"], note=t["handed_back_note"])]
     rows = []
+    if p.said_total:
+        rows.append(ConfirmRow(str(p.said_total), t["label_given_total"]))
     if p.pieces:
         label = t["key_pieces_returned" if mine else "label_returned"]
         rows.append(ConfirmRow(str(p.pieces), label, tone="success"))
@@ -238,7 +250,7 @@ def _alerts(p: PendingEvent, ledger: ContractorLedger | None, t: Strings) -> lis
 
 def _batch_after(batch: le.BatchIn, p: PendingEvent) -> le.BatchIn:
     """The batch as it would look after this event, so the sheet can warn before saving."""
-    today = dt.date.today()
+    today = clock.today()
     returns = batch.returns + ((le.ReturnIn(p.pieces, today),) if p.pieces else ())
     rejection = le.RejectionIn(p.rejected_pieces, bool(p.material_returned), today)
     return dataclasses.replace(batch, returns=returns, rejections=(*batch.rejections, rejection))

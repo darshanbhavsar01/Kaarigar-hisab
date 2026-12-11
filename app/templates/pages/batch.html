@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% from "partials/ui.html" import icon, suno, back_link %}
+{% block title %}{{ b.item }} · {{ t.app_name }}{% endblock %}
+{% block content %}
+{# One batch on its own page: the numbers with the contractor first, then (her book only)
+   the fellow workers she shared it with. Opened from a batch on the contractor page. #}
+{{ back_link("/contractors/" ~ b.contractor_id, b.contractor) }}
+
+<header class="rounded-card border border-border bg-surface p-5">
+  <div class="flex items-start justify-between gap-3">
+    <div>
+      <h1 class="text-h1 font-semibold">{{ b.item }}</h1>
+      <p class="text-label text-text-muted">{{ b.contractor }} · {{ b.date_label }} · <span class="num">{{ b.rate | inr(always_paise=True) }}</span> {{ t.per_piece }}</p>
+    </div>
+    {{ suno(b.speech, t) }}
+  </div>
+  <p class="mt-4 text-label font-medium text-text-muted">{{ t.earned }}</p>
+  <p class="num text-display">{{ b.earned | inr }}</p>
+  <dl class="mt-4 grid grid-cols-3 gap-3 border-t border-border pt-4">
+    <div><dt class="text-caption text-text-muted">{{ t.label_in }}</dt><dd class="num text-h2 font-semibold">{{ b.pieces_in }}</dd></div>
+    <div><dt class="text-caption text-text-muted">{{ t.label_returned }}</dt><dd class="num text-h2 font-semibold text-success">{{ b.returned }}</dd></div>
+    <div><dt class="text-caption text-text-muted">{{ t.label_pending }}</dt><dd class="num text-h2 font-semibold">{{ b.pending }}</dd></div>
+    {% if b.rejected %}<div><dt class="text-caption text-text-muted">{{ t.label_rejected }}</dt><dd class="num text-h2 font-semibold text-danger">{{ b.rejected }}</dd></div>{% endif %}
+    {% if b.handed_back %}<div class="col-span-2"><dt class="text-caption text-text-muted">{{ t.label_handed_back }}</dt><dd class="num text-h2 font-semibold">{{ b.handed_back }}</dd></div>{% endif %}
+  </dl>
+</header>
+
+{% if b.splittable %}
+<section class="mt-6" aria-labelledby="shares-title">
+  <h2 id="shares-title" class="text-h2 font-semibold">{{ t.split_section }}</h2>
+  {% if b.shares %}
+  <p class="mt-1 text-label text-text-muted">{{ t.split_summary.format(shared=b.shared, left=b.can_share) }}</p>
+  <ul class="mt-3 divide-y divide-border rounded-card border border-border bg-surface">
+    {% for s in b.shares %}
+    <li class="flex min-h-16 items-center gap-3 px-4 py-3">
+      <div class="flex-1">
+        <p class="text-body font-semibold">{{ s.helper }}</p>
+        <p class="text-caption text-text-muted"><span class="num">{{ s.pieces }}</span> {{ t.unit_pieces }} · <span class="num">{{ s.amount | inr }}</span></p>
+      </div>
+      {% if s.paid_on %}
+      <span class="rounded-full bg-success-soft px-3 py-1 text-caption font-medium text-success">{{ t.split_paid }}</span>
+      {% else %}
+      <form method="post" action="/shares/{{ s.id }}/paid">
+        <button type="submit" class="inline-flex min-h-12 items-center gap-2 rounded-btn border border-border px-3 text-label font-medium">
+          {{ icon("banknote", "size-5") }}{{ t.split_mark_paid }}
+        </button>
+      </form>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% if b.helpers_owed > 0 %}
+  <p class="mt-2 text-label text-text-muted">{{ t.split_owed.format(amount=b.helpers_owed | inr) }}</p>
+  {% endif %}
+  {% else %}
+  <p class="mt-2 text-body text-text-muted">{{ t.split_none }}</p>
+  {% endif %}
+  {% if b.can_share > 0 %}
+  <a href="/batches/{{ b.batch_id }}/split"
+     class="mt-4 inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-btn bg-brand text-label font-semibold text-white">
+    {{ icon("users", "size-5") }}{{ t.split_button }}
+  </a>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

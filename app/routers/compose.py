@@ -3,7 +3,6 @@
 Routes only move data between HTTP and services; every decision is in app/services.
 """
 
-import datetime as dt
 import time
 from dataclasses import dataclass
 from typing import Annotated
@@ -12,6 +11,7 @@ from urllib.parse import urlparse
 from fastapi import APIRouter, Depends, Form, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, Response
 
+from app import clock
 from app.ai.extract import AIKeyMissing, ExtractionFailed, Extractor, get_extractor
 from app.ai.stt import MAX_AUDIO_BYTES, SttFailed, SttKeyMissing, Transcribe, get_transcriber
 from app.ai.vision import (
@@ -27,9 +27,9 @@ from app.i18n import get_strings, speech_strings
 from app.ledger.engine import LedgerError
 from app.models import VoiceLog, Worker
 from app.schemas import MAX_ACTIONS, ParsedActions, ParsedEvent
-from app.services import compose, dictionary, queries, sharing, stack, tokens
+from app.services import compose, coverage, dictionary, queries, sharing, stack, tokens
 from app.services.confirm_view import build_confirm
-from app.services.events import AlreadySaved, apply_many
+from app.services.events import AlreadySaved, RepeatEntry, apply_many
 from app.services.ledger_view import ContractorLedger, load_ledgers
 from app.services.stack import PendingStack, Stack
 from app.web import current_worker, render
@@ -39,7 +39,7 @@ CurrentWorker = Annotated[Worker, Depends(current_worker)]
 ExtractorDep = Annotated[Extractor, Depends(get_extractor)]
 TranscribeDep = Annotated[Transcribe, Depends(get_transcriber)]
 RegisterDep = Annotated[RegisterReader, Depends(get_register_reader)]
-EVENT_TYPES = {"material_received", "work_returned", "rejected", "payment"}
+EVENT_TYPES = {"material_received", "work_returned", "rejected", "payment", "work_handed_back"}
 # His book also has orders, buyers' money and order costs.
 KARKHANA_TYPES = EVENT_TYPES | {
     "order_created", "work_given", "payment_received", "order_cost", "material_issued",
@@ -103,9 +103,10 @@ def _render_outcome(
                           numeric=ask.field in stack.NUMERIC_FIELDS)  # fmt: skip
         case stack.StackReady(steps=steps, final=final):
             pending = PendingStack(log_id=current.log_id, items=[s.pending for s in steps])
-            note = _sheet_note(current, t)
+            note, warning = _sheet_note(current, t), _unplaced_warning(current, t)
             token = tokens.sign_pending(pending)
-            view = build_confirm(steps, t, lang, token, current.text, note=note, final=final)
+            view = build_confirm(steps, t, lang, token, current.text, note=note, final=final,
+                                 warning=warning)  # fmt: skip
             return render(request, "partials/confirm_sheet.html", lang, c=view, heard=heard)
         case compose.Notice() as notice:
             return render(request, "partials/compose_notice.html", lang, text=notice.text,
@@ -129,6 +130,18 @@ def _sheet_note(current: Stack, t: dict[str, str]) -> str | None:
     return t["question_skipped"] if current.question_skipped else None
 
 
+def _unplaced_warning(current: Stack, t: dict[str, str]) -> tuple[str, str] | None:
+    """(shown, spoken) when a number she said went into no entry; a photo has no sentence."""
+    if current.source == "photo":
+        return None
+    missed = coverage.unplaced_numbers(current.text, [d.event for d in current.drafts])
+    if not missed:
+        return None
+    numbers = ", ".join(missed)
+    return (t["warn_unplaced"].format(numbers=numbers),
+            speech_strings(t)["warn_unplaced"].format(numbers=numbers))  # fmt: skip
+
+
 def _names_items(ledgers: list[ContractorLedger]) -> tuple[list[str], list[str]]:
     names = [x.contractor.name for x in ledgers]
     return names, list(dict.fromkeys(b.item for x in ledgers for b in x.batches))
@@ -145,7 +158,7 @@ def _process(
         # An answer to one of several actions is read for that field only; extracting
         # the whole sentence again could reorder or merge the actions.
         t = get_strings(worker.language)
-        updated = stack.typed_answer(previous, text, ledgers, t, dt.date.today())
+        updated = stack.typed_answer(previous, text, ledgers, t, clock.today())
         return _render_outcome(request, worker, updated or previous, ledgers, heard.transcript)
     # An answer given after a question is read together with the original sentence.
     full = f"{previous.text}. {text}" if previous else text
@@ -181,7 +194,7 @@ def _start(
     t, lang = get_strings(worker.language), worker.language
     questions = [a for a in parsed.actions if a.event_type == "query"]
     if not current.drafts and questions:
-        day = dt.date.today()
+        day = clock.today()
         reply = queries.answer(session, _wid(worker), questions[0], t, day, current.text,
                                worker.mode)  # fmt: skip
         return render(request, "partials/query_answer.html", lang, a=reply,
@@ -225,7 +238,7 @@ def reply(
             return _render_outcome(request, worker, current, ledgers)
         return _process(request, worker, session, extractor, text, draft, Heard())
     t = get_strings(worker.language)
-    updated = stack.typed_answer(current, text, ledgers, t, dt.date.today())
+    updated = stack.typed_answer(current, text, ledgers, t, clock.today())
     if updated is None:
         return _render_outcome(request, worker, current, ledgers, unclear=True)
     return _render_outcome(request, worker, updated, ledgers)
@@ -313,9 +326,11 @@ def confirm(
     token: Annotated[str, Form()], keep: Annotated[list[int] | None, Form()] = None,
     agreed: Annotated[list[int] | None, Form()] = None,
     deduction_agreed: Annotated[str, Form()] = "",
+    again: Annotated[list[int] | None, Form()] = None,
 ) -> Response:  # fmt: skip
     """Saves the actions still ticked on the sheet ("keep"), all or nothing. `agreed`
-    lists the actions whose deduction she accepts."""
+    lists the actions whose deduction she accepts; `again` the ones she says are new
+    although the same entry is already saved."""
     pending = tokens.read_pending(token)
     if pending is None:
         return _notice(request, worker, "err_expired", "warning")
@@ -333,11 +348,19 @@ def confirm(
                       severity="warning")  # fmt: skip
     ok = set(agreed or []) | ({pending.items[0].slot} if deduction_agreed == "yes" else set())
     try:
-        today = dt.date.today()
-        apply_many(session, _wid(worker), pending.log_id, [(p, p.slot in ok) for p in items], today)
+        today = clock.today()
+        apply_many(session, _wid(worker), pending.log_id, [(p, p.slot in ok) for p in items],
+                   today, frozenset(again or []))  # fmt: skip
         sharing.settle_claim_for_log(session, pending.log_id)
     except AlreadySaved:
         pass  # a double tap: the first one already saved it
+    except RepeatEntry as exc:
+        session.rollback()
+        text = get_strings(worker.language)["err_repeat"].format(i=exc.slot + 1)
+        notice = render(request, "partials/compose_notice.html", worker.language, text=text,
+                        severity="warning", keep_sheet=True)  # fmt: skip
+        notice.headers["HX-Retarget"] = "#sheet-error"  # the sheet stays open above it
+        return notice
     except LedgerError:
         session.rollback()
         return _notice(request, worker, "err_save_failed", "warning")

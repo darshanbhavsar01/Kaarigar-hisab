@@ -12,6 +12,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlmodel import Session, select
 
+from app import clock
 from app.ai.extract import get_extractor
 from app.ai.prompts import build_system_prompt
 from app.i18n import get_strings
@@ -31,7 +32,7 @@ from tests.auth_helpers import new_worker
 
 HOME = {"HX-Request": "true", "HX-Current-URL": "http://testserver/"}
 T = get_strings("en")
-TODAY = dt.date.today()
+TODAY = clock.today()
 FIXTURES = Path(__file__).parent / "fixtures" / "extract_karkhana"
 
 
@@ -107,7 +108,8 @@ def test_demo_book_matches_her_book_and_shows_risk(session: Session) -> None:
 
 def test_screens(owner: TestClient, session: Session) -> None:
     home = owner.get("/").text
-    assert "₹1,520" in home and "₹840" in home and T["orders_at_risk"] in home
+    assert "₹1,520" in home and "₹840" in home and T["alerts_title"] in home
+    assert T["orders_at_risk"] in owner.get("/alerts").text  # every late order, one tap away
     assert T["nav_orders"] in home and T["nav_earnings"] not in home
     orders = owner.get("/orders").text
     ids = re.findall(r'href="/orders/(\d+)"', orders)

@@ -24,9 +24,11 @@ def build_statement(
         t["stmt_work"],
     ]
     for b in sorted(ledger.batch_inputs(), key=lambda b: (b.on, b.id)):
-        rejected, pending = le.rejected(b), le.pending(b)
-        extra = (t["stmt_rejected"].format(n=rejected) if rejected else "") + (
-            t["stmt_pending"].format(n=pending) if pending else ""
+        rejected, pending, back = le.rejected(b), le.pending(b), le.handed_back(b)
+        extra = (
+            (t["stmt_rejected"].format(n=rejected) if rejected else "")
+            + (t["stmt_handed_back"].format(n=back) if back else "")
+            + (t["stmt_pending"].format(n=pending) if pending else "")
         )
         lines.append("• " + t["stmt_batch"].format(
             date=format_date(b.on, lang), item=b.item, pieces_in=b.pieces_in,

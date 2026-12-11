@@ -186,7 +186,7 @@ def test_parchi_page_flow(demo_client: TestClient, reader) -> None:
     assert "Photo padh nahi paaye" in upload(demo_client).text
     result[0] = ExtractionFailed()
     assert "Dobara boliye" in upload(demo_client).text
-    assert "/parchi" in demo_client.get("/").text
+    assert "/parchi" in demo_client.get("/more").text
 
 
 class _Chain:

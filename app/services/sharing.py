@@ -12,6 +12,7 @@ from decimal import Decimal
 
 from sqlmodel import Session, col, select
 
+from app import clock
 from app.ledger import engine as le
 from app.models import PaymentClaim, ShareLink, VoiceLog, Worker, utcnow
 from app.services.compose import PendingEvent
@@ -120,7 +121,7 @@ def current_due(session: Session, link: ShareLink) -> Decimal:
     order_id = bill_order_id(link)
     if order_id is not None:
         ledgers = load_ledgers(session, link.worker_id)
-        summary = next((o for o in all_orders_any(ledgers, dt.date.today()) if o.id == order_id),
+        summary = next((o for o in all_orders_any(ledgers, clock.today()) if o.id == order_id),
                        None)  # fmt: skip
         return summary.balance if summary else Decimal(0)
     ledger = _ledger(session, link)

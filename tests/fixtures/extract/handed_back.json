@@ -1,0 +1,30 @@
+{
+  "text": "Time nahi tha, Rameshbhai ko 25 piece bina kaam ke wapas kar diye",
+  "output": {
+    "event_type": "work_handed_back",
+    "contractor_name": "Rameshbhai",
+    "item": null,
+    "pieces": 25,
+    "rejected_pieces": null,
+    "rejected_included": null,
+    "rate_per_piece": null,
+    "amount": null,
+    "deduction_amount": null,
+    "deduction_reason": null,
+    "material_returned": null,
+    "query_type": null,
+    "buyer_name": null,
+    "order_ref": null,
+    "due_said": null,
+    "description": null,
+    "material": null,
+    "quantity": null,
+    "unit": null,
+    "date_said": null,
+    "missing_fields": [
+      "item"
+    ],
+    "language_detected": "hinglish",
+    "confidence": 1.0
+  }
+}

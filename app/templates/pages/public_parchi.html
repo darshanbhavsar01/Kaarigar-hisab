@@ -52,6 +52,7 @@
         <div><dt class="text-text-muted">{{ t.label_rejected }}</dt><dd class="num text-label font-semibold">{{ b.rejected }}</dd></div>
         <div><dt class="text-text-muted">{{ t.label_pending }}</dt><dd class="num text-label font-semibold">{{ b.pending }}</dd></div>
       </dl>
+      {% if b.handed_back %}<p class="mt-2 text-caption text-text-muted">{{ t.label_handed_back }}: <span class="num">{{ b.handed_back }}</span></p>{% endif %}
     </li>
     {% endfor %}
   </ul>

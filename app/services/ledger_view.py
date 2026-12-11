@@ -20,11 +20,13 @@ from app.models import (
     Batch,
     Contractor,
     CustomerOrder,
+    HandBack,
     MaterialIssue,
     OrderCost,
     Payment,
     Rejection,
     ReturnEntry,
+    WorkShare,
 )
 from app.schemas import (
     ActivityRow,
@@ -53,6 +55,9 @@ class ContractorLedger:
     costs: list[OrderCost] = field(default_factory=list)
     # Karigars only: material given out with their batches.
     materials: list[MaterialIssue] = field(default_factory=list)
+    handbacks: list[HandBack] = field(default_factory=list)
+    # Her informal split of a batch with helpers; never part of the contractor's maths.
+    shares: list[WorkShare] = field(default_factory=list)
 
     @property
     def id(self) -> int:
@@ -78,15 +83,17 @@ class ContractorLedger:
         ]
 
     def batch_inputs(self) -> list[le.BatchIn]:
-        rets, rejs = defaultdict(list), defaultdict(list)
+        rets, rejs, backs = defaultdict(list), defaultdict(list), defaultdict(list)
         for r in self.returns:
             rets[r.batch_id].append(le.ReturnIn(r.pieces_returned, r.date))
         for r in self.rejections:
             rejs[r.batch_id].append(le.RejectionIn(r.pieces, r.material_returned, r.date))
+        for h in self.handbacks:
+            backs[h.batch_id].append(le.ReturnIn(h.pieces, h.date))
         return [
             le.BatchIn(
                 b.id or 0, self.id, b.item, b.pieces_in, b.rate_per_piece, b.date,
-                tuple(rets[b.id]), tuple(rejs[b.id]),
+                tuple(rets[b.id]), tuple(rejs[b.id]), tuple(backs[b.id]),
             )
             for b in self.batches
         ]  # fmt: skip
@@ -124,6 +131,11 @@ def load_ledgers(session: Session, worker_id: int) -> list[ContractorLedger]:
         select(MaterialIssue).where(col(MaterialIssue.batch_id).in_(list(by_batch)))
     ):
         by_batch[m.batch_id].materials.append(m)
+    for h in session.exec(select(HandBack).where(col(HandBack.batch_id).in_(list(by_batch)))):
+        by_batch[h.batch_id].handbacks.append(h)
+    shares = select(WorkShare).where(col(WorkShare.batch_id).in_(list(by_batch)))
+    for w in session.exec(shares.order_by(col(WorkShare.id))):
+        by_batch[w.batch_id].shares.append(w)
     for p in session.exec(select(Payment).where(col(Payment.contractor_id).in_(list(ledgers)))):
         ledgers[p.contractor_id].payments.append(p)
     _load_orders(session, ledgers)
@@ -262,7 +274,7 @@ def _batch_rows(ledger: ContractorLedger) -> list[BatchRow]:
             id=b.id, date=b.on, item=b.item, pieces_in=b.pieces_in, returned=le.returned(b),
             rejected=le.rejected(b), pending=le.pending(b), rate=b.rate, earned=le.earned(b),
             bar=_bar(b), alert_severity=flagged.get(b.id), material_out=kept.get(b.id, 0),
-            rate_cut=cuts.get(b.id),
+            rate_cut=cuts.get(b.id), handed_back=le.handed_back(b),
         )
         for b in sorted(ledger.batch_inputs(), key=lambda b: (b.on, b.id), reverse=True)
     ]  # fmt: skip
@@ -279,7 +291,9 @@ def contractor_detail(
         PaymentRow(p.date, p.amount, p.deduction_amount, p.deduction_reason, p.deduction_agreed)
         for p in sorted(ledger.payments, key=lambda p: (p.date, p.id or 0), reverse=True)
     ]
-    card, alerts = contractor_card(ledger, t), alert_views(ledger, t)
+    views = alert_views(ledger, t)
+    first = top_alerts(views)  # one of each kind first; the page shows these two
+    card, alerts = contractor_card(ledger, t), first + [a for a in views if a not in first]
     return ContractorDetail(
         card=card,
         summary=le.summarize(ledger.batch_inputs(), ledger.payment_inputs()),
@@ -301,6 +315,9 @@ def _activity(ledger: ContractorLedger, t: Strings) -> list[tuple[tuple, Activit
     for r in ledger.returns:
         text = t["event_returned"].format(contractor=name, pieces=r.pieces_returned)
         rows.append(((r.date, 1, r.id), ActivityRow(r.date, "returned", text, cid)))
+    for h in ledger.handbacks:
+        text = t["event_handed_back"].format(contractor=name, pieces=h.pieces)
+        rows.append(((h.date, 1, h.id), ActivityRow(h.date, "handed_back", text, cid)))
     for r in ledger.rejections:
         text = t["event_rejected"].format(contractor=name, pieces=r.pieces, item=items[r.batch_id])
         sev = None if r.material_returned else al.Severity.DANGER.value
@@ -331,6 +348,23 @@ def top_alerts(alerts: list[AlertView], limit: int = 2) -> list[AlertView]:
     return sorted(picked[:limit], key=lambda a: a.severity != al.Severity.DANGER.value)
 
 
+def all_activity(ledgers: list[ContractorLedger], t: Strings) -> list[ActivityRow]:
+    """Every entry in her book, newest first (the Activity page; Home shows the top 3)."""
+    activity = [pair for x in ledgers for pair in _activity(x, t)]
+    activity.sort(key=lambda pair: pair[0], reverse=True)
+    return [row for _, row in activity]
+
+
+def all_alerts(ledgers: list[ContractorLedger], t: Strings) -> list[AlertView]:
+    """Every alert, most urgent first (the Alerts page; Home shows the top 2)."""
+    alerts = [a for x in ledgers for a in alert_views(x, t)]
+    return top_alerts(alerts, limit=len(alerts))
+
+
+HOME_RECENT = 3  # Home stays short; the rest is one tap away on the Activity page
+HOME_PEOPLE = 3
+
+
 def home_view(
     session: Session, worker_id: int, worker_name: str, t: Strings,
     ledgers: list[ContractorLedger] | None = None,
@@ -338,17 +372,18 @@ def home_view(
     """`ledgers`: already loaded (and put in her script) by the caller, else loaded here."""
     if ledgers is None:
         ledgers = names.localized(load_ledgers(session, worker_id), t["_lang"])
-    cards = [contractor_card(x, t) for x in ledgers]
-    alerts = top_alerts([a for x in ledgers for a in alert_views(x, t)])
-    activity = [pair for x in ledgers for pair in _activity(x, t)]
-    activity.sort(key=lambda pair: pair[0], reverse=True)
+    cards = sorted((contractor_card(x, t) for x in ledgers), key=lambda c: (-c.due, c.name))
+    alerts = [a for x in ledgers for a in alert_views(x, t)]
     total_due = sum((c.due for c in cards if c.due > 0), Decimal("0"))
     return HomeView(
         worker_name=worker_name,
         total_due=total_due,
         contractors_with_due=sum(1 for c in cards if c.due > 0),
-        alerts=alerts[:2],
-        recent=[row for _, row in activity[:5]],
+        alerts=top_alerts(alerts),
+        recent=all_activity(ledgers, t)[:HOME_RECENT],
         speech=speech.total_due(total_due, speech_strings(t)),
         dues=sorted((c for c in cards if c.due > 0), key=lambda c: (-c.due, c.name)),
+        alerts_total=len(alerts),
+        contractors=cards[:HOME_PEOPLE],
+        contractors_total=len(cards),
     )

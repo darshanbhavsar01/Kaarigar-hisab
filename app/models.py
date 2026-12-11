@@ -3,7 +3,8 @@
 import datetime as dt
 from decimal import Decimal
 
-from sqlalchemy import Column, String, UniqueConstraint, text
+from sqlalchemy import Column, String, UniqueConstraint, event, text
+from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.types import TypeDecorator
 from sqlmodel import Field, SQLModel
 
@@ -102,12 +103,22 @@ class Worker(SQLModel, table=True):
     created_at: dt.datetime = Field(default_factory=utcnow)
 
 
+def name_key(name: str) -> str:
+    """One spelling per person: "Ramesh bhai", "rameshbhai" and "Ramesh-Bhai" are one
+    contractor. Letters of every script are kept; spaces and punctuation are not."""
+    return "".join(ch for ch in name.casefold() if ch.isalnum())
+
+
 class Contractor(SQLModel, table=True):
     """The other side of a book: her contractor, or (karkhana mode) a karigar or a buyer."""
 
+    # The same person twice in one book splits her dues across two pages; db.init_db
+    # adds this as a unique index on databases created before the column existed.
+    __table_args__ = (UniqueConstraint("worker_id", "kind", "name_key", name="uq_contractor_name"),)
     id: int | None = Field(default=None, primary_key=True)
     worker_id: int = Field(foreign_key="worker.id", index=True)
     name: str
+    name_key: str = Field(default="", sa_column_kwargs={"server_default": text("''")})
     phone: str | None = None
     # contractor (her book) | karigar | buyer (his book). Karigar rows use the same
     # Batch / Return / Rejection / Payment maths; only the labels change direction.
@@ -118,6 +129,32 @@ class Contractor(SQLModel, table=True):
     display_name_gu: str | None = None
     display_name_hi: str | None = None
     created_at: dt.datetime = Field(default_factory=utcnow)
+
+
+@event.listens_for(Contractor, "before_insert")
+def _set_name_key(mapper: object, connection: object, row: Contractor) -> None:
+    row.name_key = name_key(row.name)
+
+
+@event.listens_for(Contractor, "before_update")
+def _rename_key(mapper: object, connection: object, row: Contractor) -> None:
+    # Only a new name changes the key, so saving a phone number never touches it (a
+    # duplicate from before the rule keeps its "#id" key; see dedupe_keys).
+    if sa_inspect(row).attrs.name.history.has_changes():
+        row.name_key = name_key(row.name)
+
+
+def dedupe_keys(rows: list[tuple[int, int, str, str]]) -> dict[int, str]:
+    """(id, worker_id, kind, name) -> name_key for every row, oldest first. A second row
+    for the same person in the same book (saved before names had to be unique) keeps
+    its own page under "key#id", so the unique rule can be added without merging books."""
+    seen: set[tuple[int, str, str]] = set()
+    keys: dict[int, str] = {}
+    for row_id, worker_id, kind, name in sorted(rows):
+        key = name_key(name)
+        keys[row_id] = key if (worker_id, kind, key) not in seen else f"{key}#{row_id}"
+        seen.add((worker_id, kind, key))
+    return keys
 
 
 class CustomerOrder(SQLModel, table=True):
@@ -182,6 +219,29 @@ class Rejection(SQLModel, table=True):
     reason: str | None = None
     material_returned: bool = False
     date: dt.date
+
+
+class HandBack(SQLModel, table=True):
+    """Pieces given back unworked ("time nahi tha, 5 wapas kar diye"). They leave the
+    batch without earning anything and are not a rejection of her work."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    batch_id: int = Field(foreign_key="batch.id", index=True)
+    pieces: int
+    date: dt.date
+
+
+class WorkShare(SQLModel, table=True):
+    """Her informal split of one batch with fellow workers ("150 Asha ko, 50 Meena ko").
+    Kept beside her book, never in it: her contractor still owes her for the whole batch."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    batch_id: int = Field(foreign_key="batch.id", index=True)
+    helper: str
+    pieces: int
+    date: dt.date
+    paid_on: dt.date | None = None  # when she handed the helper her share of the money
+    voice_log_id: int | None = Field(default=None, foreign_key="voicelog.id")
 
 
 class Payment(SQLModel, table=True):

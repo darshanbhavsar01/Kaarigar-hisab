@@ -8,9 +8,9 @@ from typing import Annotated
 from fastapi import Depends
 from sqlalchemy import Engine, inspect, text
 from sqlalchemy.pool import StaticPool
-from sqlmodel import Session, SQLModel, create_engine
+from sqlmodel import Session, SQLModel, create_engine, select
 
-from app import models  # noqa: F401  (registers tables on SQLModel.metadata)
+from app import models  # also registers every table on SQLModel.metadata
 from app.config import get_settings
 
 MIGRATIONS_DIR = Path(__file__).parent / "migrations"
@@ -50,6 +50,7 @@ def init_db() -> None:
     if is_sqlite(engine.url.drivername):
         SQLModel.metadata.create_all(engine)
         add_missing_columns(engine)
+        unique_contractor_names(engine)
     else:
         run_migrations(engine)
 
@@ -63,6 +64,25 @@ def run_migrations(engine: Engine) -> None:
     with engine.begin() as connection:
         config.attributes["connection"] = connection
         command.upgrade(config, "head")
+
+
+def unique_contractor_names(engine: Engine) -> None:
+    """SQLite path (no Alembic): fill name_key on rows from before it existed, then
+    enforce one person per name per book. Old duplicates keep their own "#id" key (see
+    models.dedupe_keys); Postgres gets the same through migration 7c3e9a1f2b64."""
+    with Session(engine) as session:
+        rows = session.exec(select(models.Contractor)).all()
+        keys = models.dedupe_keys([(r.id or 0, r.worker_id, r.kind, r.name) for r in rows])
+        for row in rows:
+            if row.name_key != keys[row.id or 0]:
+                row.name_key = keys[row.id or 0]
+                session.add(row)
+        session.commit()
+    with engine.begin() as conn:
+        conn.execute(text(
+            "CREATE UNIQUE INDEX IF NOT EXISTS ux_contractor_name "
+            "ON contractor (worker_id, kind, name_key)"
+        ))  # fmt: skip
 
 
 def add_missing_columns(engine: Engine) -> list[str]:

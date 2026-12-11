@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% from "partials/ui.html" import icon, back_link %}
+{% block title %}{{ t.more_title }} · {{ t.app_name }}{% endblock %}
+{% block content %}
+{# Tools that are useful now and then, kept off Home so Home stays short. #}
+{{ back_link("/", t.nav_home) }}
+<h1 class="text-h1 font-semibold">{{ t.more_title }}</h1>
+{% set rows = [("/khata", "file-text", t.khata_title, t.more_khata_sub)] %}
+{% if request.state.mode != "karkhana" %}
+{% set rows = rows + [("/parchi", "camera", t.parchi_title, t.more_parchi_sub)] %}
+{% endif %}
+{% set rows = rows + [("/vasooli", "wallet", t.vasooli_title, t.vasooli_open.format(n=to_chase) if to_chase else t.more_vasooli_sub)] %}
+<ul class="mt-4 space-y-3">
+  {% for href, ico, title, sub in rows %}
+  <li>
+    <a href="{{ href }}" class="flex min-h-16 items-center gap-3 rounded-card border border-border bg-surface px-5 py-3">
+      <span class="text-brand">{{ icon(ico) }}</span>
+      <span class="flex-1"><span class="block text-body font-medium">{{ title }}</span><span class="block text-caption text-text-muted">{{ sub }}</span></span>
+      <span class="text-text-muted">{{ icon("chevron-right", "size-5") }}</span>
+    </a>
+  </li>
+  {% endfor %}
+</ul>
+{% endblock %}

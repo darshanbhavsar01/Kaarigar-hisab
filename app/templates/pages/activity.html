@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% from "partials/ui.html" import activity_row, back_link, empty_state %}
+{% block title %}{{ t.recent_title }} · {{ t.app_name }}{% endblock %}
+{% block content %}
+{# Every entry, newest first, and the answers to links she sent. Home shows the last few. #}
+{{ back_link("/", t.nav_home) }}
+<h1 class="text-h1 font-semibold">{{ t.activity_title }}</h1>
+{% if rows %}
+<ul class="mt-4 divide-y divide-border rounded-card border border-border bg-surface">
+  {% for row in rows %}{{ activity_row(row, lang) }}{% endfor %}
+</ul>
+{% else %}
+<div class="mt-4">{{ empty_state(t.empty_recent, t.example_phrase) }}</div>
+{% endif %}
+{% include "partials/trust_replies.html" %}
+{% endblock %}

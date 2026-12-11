@@ -51,18 +51,36 @@
 
 {% if d.alerts %}
 <ul class="mt-4 space-y-3">
-  {% for alert in d.alerts %}<li>{{ alert_banner(alert, t) }}</li>{% endfor %}
+  {% for alert in d.alerts[:2] %}<li>{{ alert_banner(alert, t) }}</li>{% endfor %}
 </ul>
+{% if d.alerts | length > 2 %}
+<details class="mt-2">
+  <summary class="inline-flex min-h-12 cursor-pointer list-none items-center text-label font-medium text-brand">{{ t.more_alerts.format(n=d.alerts | length - 2) }}</summary>
+  <ul class="space-y-3">
+    {% for alert in d.alerts[2:] %}<li>{{ alert_banner(alert, t) }}</li>{% endfor %}
+  </ul>
+</details>
+{% endif %}
 {% endif %}
 
+{% set open_batches = d.batches | selectattr("pending") | list %}
+{% set done_batches = d.batches | rejectattr("pending") | list %}
 <section class="mt-6" aria-labelledby="batches-title">
-  <h2 id="batches-title" class="text-h2 font-semibold">{{ t.batches_title }}</h2>
-  {% if d.batches %}
+  <h2 id="batches-title" class="text-h2 font-semibold">{{ t.open_work_title }}</h2>
+  {% if open_batches %}
   <ul class="mt-3 space-y-3">
-    {% for b in d.batches %}<li>{% include "partials/batch_row.html" %}</li>{% endfor %}
+    {% for b in open_batches %}<li>{% include "partials/batch_row.html" %}</li>{% endfor %}
   </ul>
   {% else %}
-  <p class="mt-3 text-body text-text-muted">{{ t.no_batches }}</p>
+  <p class="mt-3 text-body text-text-muted">{{ t.no_open_work if d.batches else t.no_batches }}</p>
+  {% endif %}
+  {% if done_batches %}
+  <details class="mt-3">
+    <summary class="inline-flex min-h-12 cursor-pointer list-none items-center text-label font-medium text-brand">{{ t.done_work.format(n=done_batches | length) }}</summary>
+    <ul class="space-y-3">
+      {% for b in done_batches %}<li>{% include "partials/batch_row.html" %}</li>{% endfor %}
+    </ul>
+  </details>
   {% endif %}
 </section>
 
@@ -101,8 +119,9 @@
 <section class="mt-6" aria-labelledby="payments-title">
   <h2 id="payments-title" class="text-h2 font-semibold">{{ t.payments_title }}</h2>
   {% if d.payments %}
+  {% macro payment_rows(rows) %}
   <ul class="mt-3 divide-y divide-border rounded-card border border-border bg-surface">
-    {% for p in d.payments %}
+    {% for p in rows %}
     <li class="flex min-h-14 items-center gap-3 px-4 py-3">
       <span class="text-success">{{ icon("banknote") }}</span>
       <div class="flex-1">
@@ -117,6 +136,14 @@
     </li>
     {% endfor %}
   </ul>
+  {% endmacro %}
+  {{ payment_rows(d.payments[:3]) }}
+  {% if d.payments | length > 3 %}
+  <details class="mt-2">
+    <summary class="inline-flex min-h-12 cursor-pointer list-none items-center text-label font-medium text-brand">{{ t.more_payments.format(n=d.payments | length - 3) }}</summary>
+    {{ payment_rows(d.payments[3:]) }}
+  </details>
+  {% endif %}
   {% else %}
   <p class="mt-3 text-body text-text-muted">{{ t.no_payments }}</p>
   {% endif %}

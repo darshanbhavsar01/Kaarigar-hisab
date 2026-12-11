@@ -1,0 +1,10 @@
+{% from "partials/ui.html" import icon, suno %}
+{# Something about her split does not add up (or was not heard). The same sentence is
+   shown here and spoken once, so she hears it without reading. Nothing was saved. #}
+<div role="alert" class="flex items-start gap-3 rounded-card border border-warning/30 bg-warning-soft p-4">
+  <span class="mt-0.5 text-warning">{{ icon("circle-alert") }}</span>
+  <p class="flex-1 text-body">{{ problem.text }}</p>
+</div>
+<div class="mt-2 flex justify-end">{{ suno(problem.speech, t, autoplay=true) }}</div>
+{# Close a split sheet if one is open, so this message is in view. #}
+<div id="sheet-root" hx-swap-oob="true"></div>

@@ -28,14 +28,7 @@ def build_snapshot(ledger: ContractorLedger, worker_name: str) -> Snapshot:
     return {
         "worker": worker_name,
         "contractor": ledger.contractor.name,
-        "batches": [
-            {
-                "id": b.id, "item": b.item, "date": b.on.isoformat(), "pieces_in": b.pieces_in,
-                "returned": le.returned(b), "rejected": le.rejected(b), "pending": le.pending(b),
-                "rate": str(le.money(b.rate)), "earned": str(le.earned(b)),
-            }
-            for b in batches
-        ],
+        "batches": [_batch(b) for b in batches],
         "payments": [
             {
                 "date": p.date.isoformat(), "amount": str(le.money(p.amount)),
@@ -48,6 +41,18 @@ def build_snapshot(ledger: ContractorLedger, worker_name: str) -> Snapshot:
             "due": str(s.due),
         },
     }  # fmt: skip
+
+
+def _batch(b: le.BatchIn) -> dict[str, object]:
+    row: dict[str, object] = {
+        "id": b.id, "item": b.item, "date": b.on.isoformat(), "pieces_in": b.pieces_in,
+        "returned": le.returned(b), "rejected": le.rejected(b), "pending": le.pending(b),
+        "rate": str(le.money(b.rate)), "earned": str(le.earned(b)),
+    }  # fmt: skip
+    # Only when there are some, so links sent before hand-backs existed keep their shape.
+    if le.handed_back(b):
+        row["handed_back"] = le.handed_back(b)
+    return row
 
 
 def canonical_json(snapshot: Snapshot) -> str:

@@ -15,6 +15,7 @@ from app.ledger.engine import ContractorSummary
 
 EventType = Literal[
     "material_received", "work_returned", "rejected", "payment", "query", "unknown",
+    "work_handed_back",
     # Karkhana mode (a workshop owner's book)
     "order_created", "work_given", "payment_received", "order_cost",
     "material_issued", "material_back",
@@ -41,6 +42,11 @@ class ParsedEvent(BaseModel):
     )
     rejected_pieces: int | None = Field(
         None, description="only for work_returned: pieces rejected in the same sentence"
+    )
+    rejected_included: bool | None = Field(
+        None,
+        description="work_returned only: true when rejected_pieces are PART OF pieces "
+        '("111 diye, jisme se 19 reject" / "out of which"); false when they are extra',
     )
     rate_per_piece: float | None = Field(
         None, description="rupees per piece (for an order: the price charged to the buyer)"
@@ -97,6 +103,21 @@ class ParsedActions(BaseModel):
         return parsed
 
 
+class SplitShare(BaseModel):
+    """One helper's part of a batch, exactly as said ("150 Asha ko")."""
+
+    helper: str | None = Field(None, description="the fellow worker's name, in Latin script")
+    pieces: int | None = Field(None, description="pieces given to her; null if not said")
+
+
+class ParsedSplit(BaseModel):
+    """How she shares one batch out among fellow workers. Only what was said; the app
+    checks that it adds up."""
+
+    shares: list[SplitShare] = Field(default_factory=list, description="one per helper, in order")
+    language_detected: str | None = None
+
+
 class Status(StrEnum):
     SETTLED = "settled"
     DUE = "due"
@@ -136,6 +157,8 @@ class BatchRow:
     def settled(self) -> bool:
         """Nothing left at home and nothing to flag: shown as one short row."""
         return self.pending == 0 and self.alert_severity is None
+
+    handed_back: int = 0
 
 
 @dataclass(frozen=True)
@@ -188,6 +211,9 @@ class HomeView:
     recent: list[ActivityRow] = field(default_factory=list)
     speech: str = ""
     dues: list[ContractorCard] = field(default_factory=list)  # who owes her, biggest first
+    alerts_total: int = 0  # all alerts; Home shows the first two
+    contractors: list["ContractorCard"] = field(default_factory=list)  # most due first
+    contractors_total: int = 0
 
 
 @dataclass(frozen=True)
@@ -241,6 +267,7 @@ class ConfirmCard:
     preview_label: str | None = None
     preview_before: str = ""
     preview_after: str = ""
+    repeat: bool = False  # the same entry is already saved (same person, numbers, day)
 
 
 @dataclass(frozen=True)
@@ -251,7 +278,51 @@ class ConfirmView:
     speech: str = ""
     note: str | None = None  # e.g. her question in the same sentence was not answered
     readback: str = ""  # the read-back in her display language, shown in the strip
+    warning: str | None = None  # e.g. "you also said 111; it is in no entry"
 
     @property
     def multi(self) -> bool:
         return len(self.cards) > 1
+
+
+@dataclass(frozen=True)
+class SplitRow:
+    """One helper on the split confirm sheet."""
+
+    helper: str
+    pieces: int
+    amount: Decimal  # her share of the money at the batch rate
+
+
+@dataclass(frozen=True)
+class ShareRow:
+    id: int
+    helper: str
+    pieces: int
+    amount: Decimal
+    date: dt.date
+    paid_on: dt.date | None
+
+
+@dataclass(frozen=True)
+class BatchPage:
+    """One batch on its own page: the numbers with the contractor, then the helpers."""
+
+    batch_id: int
+    contractor_id: int
+    contractor: str
+    item: str
+    date_label: str
+    rate: Decimal
+    pieces_in: int
+    returned: int
+    rejected: int
+    handed_back: int
+    pending: int
+    earned: Decimal
+    shares: list[ShareRow]
+    shared: int  # pieces shared out with helpers
+    can_share: int  # pieces she can still share
+    helpers_owed: Decimal  # helpers' money not yet handed over
+    splittable: bool  # only her own book; a karkhana gives work out through the composer
+    speech: str = ""

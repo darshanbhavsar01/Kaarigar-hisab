@@ -27,6 +27,11 @@
     <h2 id="confirm-title" class="mt-4 flex items-center gap-2 text-h2 font-semibold text-brand">{{ icon("file-text") }}{{ t.stack_title.format(n=c.cards | length) }}</h2>
     {% endif %}
     {{ you_said(heard, t) }}
+    {% if c.warning %}
+    <p role="alert" class="mt-3 flex items-start gap-2 rounded-card bg-warning-soft px-4 py-3 text-label">
+      <span class="text-warning">{{ icon("triangle-alert", "size-5") }}</span><span class="flex-1">{{ c.warning }}</span>
+    </p>
+    {% endif %}
     {% if c.note %}<p role="note" class="mt-3 rounded-card bg-warning-soft px-4 py-2 text-label">{{ c.note }}</p>{% endif %}
 
     {% for card in c.cards %}
@@ -83,6 +88,17 @@
       <ul class="mt-3 space-y-3">{% for alert in card.alerts %}<li>{{ alert_banner(alert, t) }}</li>{% endfor %}</ul>
       {% endif %}
 
+      {% if card.repeat %}
+      {# The same entry is already saved: it is left out unless she says it is new. #}
+      <div class="mt-3 rounded-card bg-warning-soft p-4">
+        <p class="text-body">{{ t.repeat_note }}</p>
+        <label class="mt-2 flex min-h-12 items-center gap-3">
+          <input type="checkbox" name="again" value="{{ card.slot }}" class="size-6 accent-[var(--color-brand)]">
+          <span class="text-body font-medium">{{ t.repeat_again }}</span>
+        </label>
+      </div>
+      {% endif %}
+
       {% if card.deduction_question %}
       <label class="mt-3 flex min-h-12 items-center gap-3 rounded-card border border-border px-4">
         <input type="checkbox" name="agreed" value="{{ card.slot }}" checked class="size-6 accent-[var(--color-brand)]">
@@ -92,6 +108,7 @@
     </article>
     {% endfor %}
 
+    <div id="sheet-error" aria-live="polite" class="mt-3 empty:hidden"></div>
     <p class="mt-5 text-center text-label text-text-muted">{{ t.confirm_only_after }}</p>
     <button type="submit" class="mt-2 inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-btn bg-success text-h2 font-semibold text-white disabled:opacity-70">
       {{ icon("check") }}{{ t.confirm_all if c.multi else t.confirm_yes }}

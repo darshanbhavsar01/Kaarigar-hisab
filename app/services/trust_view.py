@@ -8,6 +8,7 @@ from decimal import Decimal
 
 from sqlmodel import Session
 
+from app import clock
 from app.i18n import Strings
 from app.i18n.numbers import format_inr
 from app.ledger import engine as le
@@ -75,7 +76,7 @@ def reply_text(link: ShareLink, name: str, t: Strings) -> str:
 
 def _reply(link: ShareLink, name: str, t: Strings) -> ReplyView:
     assert link.responded_at is not None
-    day = sharing.aware(link.responded_at).date()
+    day = clock.local_date(sharing.aware(link.responded_at))
     return ReplyView(link.contractor_id, reply_text(link, name, t), day, link.response == "agreed")
 
 
@@ -141,7 +142,7 @@ def acknowledgements(session: Session, worker_id: int) -> list[Acknowledgement]:
         batches = ledger.batch_inputs()
         snaps = agreed_snapshots(agreed, ledger.id)
         earned = le.money(sum((le.earned(b) for b in batches), Decimal(0)))
-        last = max(sharing.aware(x.responded_at or x.created_at) for x in agreed).date()
+        last = clock.local_date(max(sharing.aware(x.responded_at or x.created_at) for x in agreed))
         result.append(Acknowledgement(ledger.contractor.name,
                                       verified_total(batches, snaps), earned, last))  # fmt: skip
     return result

@@ -49,8 +49,13 @@ def confirm(p: "PendingEvent", name: str, ts: Strings, ask: bool = True) -> str:
         parts.append(ts["say_payment"].format(contractor=name, amount=money(p.amount or 0, ts)))
         if p.deduction:
             parts.append(ts["say_deduction"].format(amount=money(p.deduction, ts)))
+    elif p.kind == "work_handed_back":
+        parts.append(ts["say_handed_back"].format(contractor=name, pieces=p.pieces))
     else:
-        if p.pieces:
+        if p.said_total:  # "111 diye, jisme se 19 reject": say the total and the split
+            parts.append(ts["say_out_of"].format(contractor=name, total=p.said_total,
+                                                 pieces=p.pieces))  # fmt: skip
+        elif p.pieces:
             parts.append(ts["say_returned"].format(contractor=name, pieces=p.pieces))
         if p.rejected_pieces:
             parts.append(ts["say_rejected"].format(pieces=p.rejected_pieces))

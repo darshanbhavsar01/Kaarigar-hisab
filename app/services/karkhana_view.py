@@ -16,7 +16,7 @@ from app.ledger import materials as lm
 from app.ledger import orders as lo
 from app.schemas import ActivityRow
 from app.services import speech
-from app.services.ledger_view import ContractorLedger
+from app.services.ledger_view import HOME_RECENT, ContractorLedger
 
 
 @dataclass
@@ -123,6 +123,14 @@ class KarkhanaHome:
     recent: list[ActivityRow]
     speech: str = ""
     materials: list["MaterialRow"] = field(default_factory=list)
+    # What Home shows: at most two, one of each kind first, so a late order never hides
+    # material still out (or the other way round). The Alerts page lists all.
+    top_orders: list[OrderSummary] = field(default_factory=list)
+    top_materials: list["MaterialRow"] = field(default_factory=list)
+
+    @property
+    def attention_total(self) -> int:
+        return len(self.at_risk) + len(self.materials)
 
 
 def buyer_dues(ledgers: list[ContractorLedger]) -> dict[int, Decimal]:
@@ -149,8 +157,21 @@ def karkhana_home(
     risky = [o for o in all_orders(ledgers, today) if o.risk != "on_track"]
     ts = speech_strings(t)
     said = ts["say_lena_dena"].format(lena=speech.money(lena, ts), dena=speech.money(dena, ts))
-    return KarkhanaHome(name, lena, dena, risky, recent_activity(ledgers, t)[:6], said,
-                        unreturned_materials(ledgers, t))  # fmt: skip
+    materials = unreturned_materials(ledgers, t)
+    orders_n, materials_n = _home_mix(len(risky), len(materials))
+    return KarkhanaHome(name, lena, dena, risky, recent_activity(ledgers, t)[:HOME_RECENT],
+                        said, materials, risky[:orders_n], materials[:materials_n])  # fmt: skip
+
+
+HOME_ATTENTION = 2
+
+
+def _home_mix(orders: int, materials: int) -> tuple[int, int]:
+    """How many orders and material rows Home shows: one of each first, then fill."""
+    take_o, take_m = min(orders, 1), min(materials, 1)
+    room = HOME_ATTENTION - take_o - take_m
+    extra_o = min(orders - take_o, room)
+    return take_o + extra_o, take_m + min(materials - take_m, room - extra_o)
 
 
 def recent_activity(ledgers: list[ContractorLedger], t: Strings) -> list[ActivityRow]:
@@ -169,6 +190,9 @@ def _karigar_rows(x: ContractorLedger, t: Strings) -> list[tuple[tuple, Activity
     for r in x.returns:
         text = t["event_returned_by"].format(karigar=name, pieces=r.pieces_returned)
         rows.append(((r.date, 1, r.id), ActivityRow(r.date, "returned", text, cid)))
+    for h in x.handbacks:
+        text = t["event_handed_back_by"].format(karigar=name, pieces=h.pieces)
+        rows.append(((h.date, 1, h.id), ActivityRow(h.date, "handed_back", text, cid)))
     for r in x.rejections:
         text = t["event_rejected_from"].format(karigar=name, pieces=r.pieces)
         rows.append(((r.date, 2, r.id), ActivityRow(r.date, "rejected", text, cid)))
