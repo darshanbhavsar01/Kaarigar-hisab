@@ -1,11 +1,11 @@
 """Read-only screens: Home, Contractors, Contractor detail, Earnings, Settings."""
 
-import datetime as dt
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
+from app import clock
 from app.db import DbSession
 from app.i18n import LANGUAGES, get_strings
 from app.ledger.engine import ZERO
@@ -35,7 +35,7 @@ def _wid(worker: Worker) -> int:
 
 @router.get("/", response_class=HTMLResponse)
 def home(request: Request, worker: CurrentWorker, session: DbSession) -> HTMLResponse:
-    t, today = get_strings(worker.language), dt.date.today()
+    t, today = get_strings(worker.language), clock.today()
     trust = trust_view.home_trust(session, _wid(worker), t)
     ledgers = ledger_view.load_ledgers(session, _wid(worker))
     morning = brief.build(worker.mode, ledgers, t, today)
@@ -56,6 +56,42 @@ def home(request: Request, worker: CurrentWorker, session: DbSession) -> HTMLRes
     # The reply toast shows once; the reply stays in the list below.
     sharing.mark_replies_seen(session, trust.unseen)
     return response
+
+
+ACTIVITY_LIMIT = 200  # a page she can scroll; older entries stay in the book
+
+
+@router.get("/activity", response_class=HTMLResponse)
+def activity(request: Request, worker: CurrentWorker, session: DbSession) -> HTMLResponse:
+    """Every entry, newest first; Home shows only the last few."""
+    t, ledgers = get_strings(worker.language), ledger_view.load_ledgers(session, _wid(worker))
+    if worker.mode == "karkhana":
+        rows = karkhana_view.recent_activity(ledgers, t)
+    else:
+        rows = ledger_view.all_activity(ledgers, t)
+    trust = trust_view.home_trust(session, _wid(worker), t)  # answers to links she sent
+    return render(request, "pages/activity.html", worker.language, nav="home",
+                  rows=rows[:ACTIVITY_LIMIT], trust=trust)  # fmt: skip
+
+
+@router.get("/alerts", response_class=HTMLResponse)
+def alerts(request: Request, worker: CurrentWorker, session: DbSession) -> HTMLResponse:
+    """Everything that needs her (or his) attention; Home shows the first two."""
+    t, ledgers = get_strings(worker.language), ledger_view.load_ledgers(session, _wid(worker))
+    if worker.mode == "karkhana":
+        view = karkhana_view.karkhana_home(ledgers, worker.name, t, clock.today())
+        return render(request, "pages/alerts.html", worker.language, nav="home", alerts=[],
+                      orders=view.at_risk, materials=view.materials)  # fmt: skip
+    return render(request, "pages/alerts.html", worker.language, nav="home",
+                  alerts=ledger_view.all_alerts(ledgers, t), orders=[], materials=[])  # fmt: skip
+
+
+@router.get("/more", response_class=HTMLResponse)
+def more(request: Request, worker: CurrentWorker, session: DbSession) -> HTMLResponse:
+    """The tools that are not needed every day: photo import, parchi check, reminders."""
+    t = get_strings(worker.language)
+    to_chase = len(vasooli.queue(session, worker, t, lambda pid: pid, utcnow()))
+    return render(request, "pages/more.html", worker.language, nav="home", to_chase=to_chase)
 
 
 @router.get("/vasooli", response_class=HTMLResponse)
@@ -128,7 +164,7 @@ def _buyer(
 ) -> HTMLResponse:
     ledgers = ledger_view.load_ledgers(session, _wid(worker))
     orders = [
-        o for o in karkhana_view.all_orders_any(ledgers, dt.date.today()) if o.buyer_id == ledger.id
+        o for o in karkhana_view.all_orders_any(ledgers, clock.today()) if o.buyer_id == ledger.id
     ]
     due = karkhana_view.buyer_dues(ledgers)[ledger.id]
     payments = sorted(ledger.payments, key=lambda p: (p.date, p.id or 0), reverse=True)
@@ -144,7 +180,7 @@ def earnings(
     request: Request, worker: CurrentWorker, session: DbSession, period: str = "month"
 ) -> HTMLResponse:
     t = get_strings(worker.language)
-    view = earnings_view(session, _wid(worker), period, t, dt.date.today())
+    view = earnings_view(session, _wid(worker), period, t, clock.today())
     return render(request, "pages/earnings.html", worker.language, nav="earnings", e=view)
 
 

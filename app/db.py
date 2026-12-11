@@ -1,5 +1,6 @@
 """Database engine and the per-request session dependency."""
 
+import logging
 from collections.abc import Iterator
 from functools import lru_cache
 from pathlib import Path
@@ -7,10 +8,11 @@ from typing import Annotated
 
 from fastapi import Depends
 from sqlalchemy import Engine, inspect, text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.pool import StaticPool
-from sqlmodel import Session, SQLModel, create_engine
+from sqlmodel import Session, SQLModel, create_engine, select
 
-from app import models  # noqa: F401  (registers tables on SQLModel.metadata)
+from app import models  # also registers every table on SQLModel.metadata
 from app.config import get_settings
 
 
@@ -29,6 +31,32 @@ def init_db() -> None:
     engine = get_engine()
     SQLModel.metadata.create_all(engine)
     add_missing_columns(engine)
+    unique_contractor_names(engine)
+
+
+log = logging.getLogger(__name__)
+
+
+def unique_contractor_names(engine: Engine) -> bool:
+    """Fill name_key on rows from before it existed, then enforce one person per name
+    per book. If an old database already holds two rows for one name, the index is
+    skipped (and logged) rather than failing startup; new rows still reuse the first."""
+    with Session(engine) as session:
+        for row in session.exec(select(models.Contractor)).all():
+            if row.name_key != models.name_key(row.name):
+                row.name_key = models.name_key(row.name)
+                session.add(row)
+        session.commit()
+    try:
+        with engine.begin() as conn:
+            conn.execute(text(
+                "CREATE UNIQUE INDEX IF NOT EXISTS ux_contractor_name "
+                "ON contractor (worker_id, kind, name_key)"
+            ))  # fmt: skip
+    except IntegrityError:
+        log.warning("duplicate contractor names exist; unique index not created")
+        return False
+    return True
 
 
 def add_missing_columns(engine: Engine) -> list[str]:

@@ -10,6 +10,7 @@ from decimal import Decimal as D
 
 from sqlmodel import Session, col, delete, select
 
+from app import clock
 from app.models import (
     Batch,
     Contractor,
@@ -56,7 +57,7 @@ def seed_demo(session: Session, today: dt.date | None = None) -> Worker:
             session.add(existing)
             session.commit()
         return existing
-    today = today or dt.date.today()
+    today = today or clock.today()
     # Hinglish so judges can read it; Settings switches to Gujarati in one tap.
     # Shares with the organiser so the demo organiser view has her numbers too.
     # A UPI ID so the hisaab link she sends shows a pay-by-UPI QR in the demo.
@@ -187,7 +188,7 @@ def seed_karkhana_demo(session: Session, today: dt.date | None = None) -> Worker
     existing = session.exec(select(Worker).where(Worker.is_demo, Worker.mode == "karkhana")).first()
     if existing:
         return existing
-    today = today or dt.date.today()
+    today = today or clock.today()
     owner = Worker(name=KARKHANA_NAME, business_name=KARKHANA_BUSINESS, language="en",
                    mode="karkhana", is_demo=True, upi_id="rameshworks@okbank")  # fmt: skip
     _add(session, owner)
@@ -256,7 +257,7 @@ def seed_samples(session: Session, today: dt.date | None = None) -> None:
     """Create the anonymous sample cluster once (they can never log in)."""
     if session.exec(select(Worker).where(Worker.is_sample)).first():
         return
-    today = today or dt.date.today()
+    today = today or clock.today()
     for n, lines in enumerate(SAMPLES, start=1):
         worker = Worker(name=f"Sample {n}", area=DEMO_AREA, is_sample=True,
                         share_with_organiser=True)  # fmt: skip

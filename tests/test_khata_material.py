@@ -12,6 +12,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlmodel import Session, select
 
+from app import clock
 from app.ai import vision
 from app.ai.extract import AIKeyMissing, ExtractionFailed, get_extractor
 from app.ai.llm import AllProvidersFailed, LLMChain, NoProviderConfigured, get_vision_chain
@@ -24,7 +25,7 @@ from app.schemas import ParsedActions, ParsedEvent
 
 HOME = {"HX-Request": "true", "HX-Current-URL": "http://testserver/"}
 EN, HL = get_strings("en"), get_strings("hinglish")
-TODAY = dt.date.today()
+TODAY = clock.today()
 FIXTURES = Path(__file__).parent / "fixtures" / "extract_khata"
 JPEG = b"\xff\xd8\xff\xe0" + b"0" * 100
 
@@ -103,7 +104,8 @@ def test_demo_flags_silk_on_finished_work(owner: TestClient, session: Session) -
     farida = karigar(session, "Farida")
     day = format_date(TODAY - dt.timedelta(days=2), "en")
     alert = f"Farida still has 2 meter of Silk from the Aari embroidery work of {day}"
-    assert EN["materials_out_title"] in home and alert in home
+    assert alert in home  # beside the late order: Home shows one of each kind
+    assert EN["materials_out_title"] in html.unescape(owner.get("/alerts").text)
     assert "Farida still has 2 meter of Silk from finished work." in home  # the brief
     page = html.unescape(owner.get(f"/contractors/{farida.id}").text)
     assert EN["materials_title"] in page and "border-warning" in page
@@ -242,7 +244,8 @@ def upload(client: TestClient, said: str = "", data: bytes = JPEG, kind: str = "
 
 
 def test_khata_page(demo_client: TestClient) -> None:
-    assert 'href="/khata"' in demo_client.get("/").text
+    assert 'href="/more"' in demo_client.get("/").text  # tools live one tap off Home
+    assert 'href="/khata"' in demo_client.get("/more").text
     page = demo_client.get("/khata").text
     assert HL["khata_title"] in page and 'hx-post="/compose/khata"' in page
     assert 'id="compose-result"' in page  # the sheet opens on this page

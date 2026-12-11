@@ -6,5 +6,6 @@
   <p class="flex-1 text-body">{{ text }}</p>
   <button type="button" @click="open = false" class="-mr-2 -mt-2 min-h-12 min-w-12 text-caption text-text-muted">{{ t.close }}</button>
 </div>
-{# Close any open confirm sheet so the notice is visible. #}
-<div id="sheet-root" hx-swap-oob="true"></div>
+{# Close any open confirm sheet so the notice is visible, unless the notice is shown
+   inside the sheet itself (`keep_sheet`, e.g. "this entry is already saved"). #}
+{% if not keep_sheet %}<div id="sheet-root" hx-swap-oob="true"></div>{% endif %}

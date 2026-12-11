@@ -13,6 +13,7 @@ from typing import Literal
 from pydantic import BaseModel
 from rapidfuzz import fuzz, process, utils
 
+from app import clock
 from app.i18n import Strings
 from app.i18n.numbers import format_inr
 from app.ledger import engine as le
@@ -42,14 +43,15 @@ class PendingEvent(BaseModel):
 
     kind: Literal[
         "material_received", "work_returned", "rejected", "payment", "order_created",
-        "order_cost", "material_issued", "material_back",
+        "order_cost", "material_issued", "material_back", "work_handed_back",
     ]  # fmt: skip
     log_id: int
     contractor_id: int | None = None
     new_contractor: str | None = None
     batch_id: int | None = None
     item: str | None = None
-    pieces: int = 0  # received, or returned (work_returned)
+    pieces: int = 0  # received, returned (work_returned) or handed back unworked
+    said_total: int | None = None  # "111 diye, jisme se 19 reject": the 111 as she said it
     rejected_pieces: int = 0
     rate: Decimal | None = None
     rate_suggested: bool = False
@@ -167,13 +169,13 @@ def resolve(
     match draft.event.event_type:
         case "material_received":
             outcome = _received(draft, ledgers, t)
-        case "work_returned" | "rejected":
+        case "work_returned" | "rejected" | "work_handed_back":
             outcome = _work(draft, ledgers, t)
         case "payment":
             outcome = _payment(draft, ledgers, t)
         case _:
             return Notice(t["err_not_understood"])
-    return finish_date(draft, outcome, t, today or dt.date.today())
+    return finish_date(draft, outcome, t, today or clock.today())
 
 
 def finish_date(draft: Draft, outcome: Outcome, t: Strings, today: dt.date) -> Outcome:
@@ -236,10 +238,12 @@ def _work(draft: Draft, ledgers: list[ContractorLedger], t: Strings) -> Outcome:
         return Notice(t["err_no_open_batch"].format(contractor=who.contractor.name))
     pending = le.pending(batch)
     if not ev.pieces or ev.pieces <= 0:
-        key = "ask_pieces_rejected" if ev.event_type == "rejected" else "ask_pieces_returned"
-        return Ask("pieces", t[key], (Chip(str(pending), str(pending)),))
-    returned = ev.pieces if ev.event_type == "work_returned" else 0
-    rejected = ev.pieces if ev.event_type == "rejected" else max(ev.rejected_pieces or 0, 0)
+        return Ask("pieces", t[ASK_PIECES[ev.event_type]], (Chip(str(pending), str(pending)),))
+    split = _work_counts(ev)
+    if split is None:  # "100 diye, jisme se 120 reject": cannot be; never guess which
+        return Notice(t["err_part_bigger"].format(total=ev.pieces, part=ev.rejected_pieces),
+                      "warning")  # fmt: skip
+    returned, rejected = split
     fitting = le.match_batch_fifo(who.batch_inputs(), item, pieces=returned + rejected)
     if fitting is None:
         return Notice(t["err_too_many"].format(n=pending, item=batch.item), "warning")
@@ -251,7 +255,33 @@ def _work(draft: Draft, ledgers: list[ContractorLedger], t: Strings) -> Outcome:
         kind=ev.event_type, log_id=draft.log_id, contractor_id=who.id, batch_id=batch.id,
         item=batch.item, pieces=returned, rejected_pieces=rejected,
         material_returned=ev.material_returned if rejected else None,
+        said_total=ev.pieces if ev.rejected_included and rejected else None,
     ))  # fmt: skip
+
+
+ASK_PIECES = {
+    "rejected": "ask_pieces_rejected",
+    "work_returned": "ask_pieces_returned",
+    "work_handed_back": "ask_pieces_handed_back",
+}
+
+
+def _work_counts(ev: ParsedEvent) -> tuple[int, int] | None:
+    """(pieces that came back as done work or unworked, pieces rejected). When the
+    rejected pieces are part of the total she said, Python takes them out of it; None
+    when that part is bigger than the whole."""
+    pieces = ev.pieces or 0
+    if ev.event_type == "rejected":
+        return 0, pieces
+    if ev.event_type == "work_handed_back":
+        return pieces, 0
+    rejected = max(ev.rejected_pieces or 0, 0)
+    if not ev.rejected_included or not rejected:
+        return pieces, rejected
+    try:
+        return le.accepted_out_of(pieces, rejected), rejected
+    except le.LedgerError:
+        return None
 
 
 def _payment(draft: Draft, ledgers: list[ContractorLedger], t: Strings) -> Outcome:

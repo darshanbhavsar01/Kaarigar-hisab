@@ -1,6 +1,5 @@
 """P2 features: parchi photo audit, income proof PDF + public check, organiser view."""
 
-import datetime as dt
 import hmac
 from typing import Annotated
 
@@ -9,6 +8,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from itsdangerous import BadSignature, URLSafeSerializer
 from sqlmodel import select
 
+from app import clock
 from app.ai.extract import AIKeyMissing, ExtractionFailed
 from app.ai.vision import IMAGE_TYPES, MAX_IMAGE_BYTES, ParchiReader, get_parchi_reader
 from app.config import get_settings
@@ -88,7 +88,7 @@ def khata_form(request: Request, worker: CurrentWorker) -> HTMLResponse:
 
 @router.get("/earnings/pramaan.pdf")
 def income_proof(request: Request, worker: CurrentWorker, session: DbSession) -> Response:
-    proof = pramaan.issue(session, worker, dt.date.today())
+    proof = pramaan.issue(session, worker, clock.today())
     verify_url = str(request.url_for("verify_proof", code=proof.code))
     pdf = pramaan.render(session, worker, proof, verify_url)
     return Response(pdf, media_type="application/pdf", headers={

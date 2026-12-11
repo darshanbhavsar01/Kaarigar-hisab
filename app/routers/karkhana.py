@@ -1,11 +1,11 @@
 """Karkhana mode screens: orders, one order, its bill PDF, and sending the bill."""
 
-import datetime as dt
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
+from app import clock
 from app.db import DbSession
 from app.i18n import LANGUAGES, get_strings
 from app.i18n.numbers import format_inr
@@ -33,7 +33,7 @@ def _owner(worker: Worker) -> int:
 def _detail(session: DbSession, worker: Worker, order_id: int) -> OrderDetail:
     t = get_strings(worker.language)
     detail = karkhana_view.order_detail(
-        load_ledgers(session, _owner(worker)), order_id, t, dt.date.today()
+        load_ledgers(session, _owner(worker)), order_id, t, clock.today()
     )
     if detail is None:
         raise HTTPException(status_code=404)
@@ -42,7 +42,7 @@ def _detail(session: DbSession, worker: Worker, order_id: int) -> OrderDetail:
 
 @router.get("/orders", response_class=HTMLResponse)
 def orders(request: Request, worker: CurrentWorker, session: DbSession) -> HTMLResponse:
-    rows = karkhana_view.all_orders(load_ledgers(session, _owner(worker)), dt.date.today())
+    rows = karkhana_view.all_orders(load_ledgers(session, _owner(worker)), clock.today())
     return render(request, "pages/orders.html", worker.language, nav="orders", orders=rows)
 
 
@@ -60,7 +60,7 @@ def order(
 @router.get("/orders/{order_id}/bill.pdf")
 def bill_pdf(order_id: int, worker: CurrentWorker, session: DbSession) -> Response:
     detail = _detail(session, worker, order_id)
-    pdf = render_bill(worker, detail.order, worker.language, dt.date.today())
+    pdf = render_bill(worker, detail.order, worker.language, clock.today())
     disposition = f'inline; filename="bill-{order_id}.pdf"'
     return Response(pdf, media_type="application/pdf",
                     headers={"Content-Disposition": disposition})  # fmt: skip
@@ -91,7 +91,7 @@ def settle_material(
 ) -> RedirectResponse:
     """The rest was used: that material stops counting as out with the karigar."""
     try:
-        karigar_id = events.settle_material(session, _owner(worker), material_id, dt.date.today())
+        karigar_id = events.settle_material(session, _owner(worker), material_id, clock.today())
     except LedgerError as exc:
         raise HTTPException(status_code=404) from exc
     return RedirectResponse(f"/contractors/{karigar_id}", status_code=303)

@@ -11,6 +11,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlmodel import Session, select
 
+from app import clock
 from app.ai.extract import get_extractor
 from app.i18n import get_strings
 from app.ledger import engine as le
@@ -26,7 +27,7 @@ from app.web import read_tts_key
 
 HOME = {"HX-Request": "true", "HX-Current-URL": "http://testserver/"}
 T = get_strings("hinglish")
-TODAY = dt.date.today()
+TODAY = clock.today()
 YESTERDAY = TODAY - dt.timedelta(days=1)
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -280,23 +281,23 @@ def test_apply_many_guards(session: Session) -> None:
     session.commit()
     assert log.id is not None
     future = PendingEvent(kind="payment", log_id=log.id, contractor_id=1, amount=D("5"),
-                          date=dt.date.today() + dt.timedelta(days=1))  # fmt: skip
+                          date=clock.today() + dt.timedelta(days=1))  # fmt: skip
     with pytest.raises(le.LedgerError):
-        apply_many(session, worker.id, log.id, [(future, True)], dt.date.today())
+        apply_many(session, worker.id, log.id, [(future, True)], clock.today())
     session.rollback()
     orphan = PendingEvent(kind="work_returned", log_id=log.id, contractor_id=-1, batch_id=-1,
                           pieces=3)  # fmt: skip
     with pytest.raises(le.LedgerError):
-        apply_many(session, worker.id, log.id, [(orphan, True)], dt.date.today())
+        apply_many(session, worker.id, log.id, [(orphan, True)], clock.today())
     session.rollback()
     batch_only = orphan.model_copy(update={"contractor_id": 1})
     with pytest.raises(le.LedgerError):
-        apply_many(session, worker.id, log.id, [(batch_only, True)], dt.date.today())
+        apply_many(session, worker.id, log.id, [(batch_only, True)], clock.today())
     session.rollback()
     ok = PendingEvent(kind="payment", log_id=log.id, contractor_id=1, amount=D("5"))
-    apply_many(session, worker.id, log.id, [(ok, True)], dt.date.today())
+    apply_many(session, worker.id, log.id, [(ok, True)], clock.today())
     with pytest.raises(AlreadySaved):
-        apply_many(session, worker.id, log.id, [(ok, True)], dt.date.today())
+        apply_many(session, worker.id, log.id, [(ok, True)], clock.today())
 
 
 def test_simulate_rejection_and_payment(session: Session) -> None:

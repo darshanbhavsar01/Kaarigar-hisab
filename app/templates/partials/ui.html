@@ -70,3 +70,38 @@
   <p class="mt-2 text-body font-medium">“{{ example }}”</p>
 </div>
 {%- endmacro %}
+
+{% macro back_link(href, label) -%}
+<a href="{{ href }}" class="mt-4 inline-flex min-h-12 items-center text-label font-medium text-text-muted">
+  {{ icon("chevron-left", "size-5") }}{{ label }}
+</a>
+{%- endmacro %}
+
+{% macro more_link(href, label, ico="chevron-right") -%}
+{# A quiet row that leads to the full list on its own page. #}
+<a href="{{ href }}" class="mt-2 inline-flex min-h-12 items-center gap-1 text-label font-medium text-brand">
+  {{ label }}{{ icon(ico, "size-5") }}
+</a>
+{%- endmacro %}
+
+{% macro activity_row(row, lang) -%}
+{% set ico = {"received": "package", "returned": "package-check", "rejected": "package-x",
+              "payment": "banknote", "order": "file-text", "handed_back": "package"}.get(row.kind, "file-text") %}
+<li>
+  <a href="/contractors/{{ row.contractor_id }}" class="flex min-h-14 items-center gap-3 px-4 py-3">
+    <span class="{{ 'text-danger' if row.severity == 'danger' else 'text-text-muted' }}">{{ icon(ico) }}</span>
+    <span class="flex-1 text-body">{{ row.text }}</span>
+    <span class="text-caption text-text-muted">{{ row.date | fdate(lang) }}</span>
+  </a>
+</li>
+{%- endmacro %}
+
+{% macro alert_row(alert) -%}
+{# One line per alert on Home; the full banner with Suno is on the contractor and Alerts pages. #}
+{% set soft = "bg-danger-soft" if alert.severity == "danger" else "bg-warning-soft" %}
+{% set ink = "text-danger" if alert.severity == "danger" else "text-warning" %}
+<a href="/contractors/{{ alert.contractor_id }}" class="flex min-h-14 items-start gap-3 rounded-card {{ soft }} px-4 py-3">
+  <span class="{{ ink }} mt-0.5">{{ icon("circle-alert" if alert.severity == "danger" else "triangle-alert", "size-5") }}</span>
+  <span class="flex-1 text-label">{{ alert.text }}</span>
+</a>
+{%- endmacro %}

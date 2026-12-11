@@ -9,9 +9,18 @@ Event types:
 - material_received: she took raw material/pieces from a contractor (seth) to work on.
   Words: lidha, liya, liye, mila maal, aaya, pase thi, took, got work from.
 - work_returned: she gave finished pieces back. Words: wapas diye, aapya, pacha aapya, jama,
-  returned, gave back.
+  returned, gave back, gave to (her contractor).
   If the same sentence also says some were rejected, put that count in rejected_pieces.
-- rejected: contractor rejected pieces. Words: reject, kharab, cancel, nikala.
+  rejected_included: true when the rejected pieces are PART OF the pieces said ("111
+  diye, jisme se / unmein se 19 reject", "100 aapya, emathi 10 reject", "gave 111, out
+  of which 19 were rejected"); false when they are extra ("180 wapas diye, 20 reject");
+  null when there is no rejection.
+- rejected: contractor rejected pieces. Words: reject, kharab, cancel, nikala. Use it
+  ONLY when no count of pieces given back is said in the same breath.
+- work_handed_back: she gave pieces back UNWORKED (no time, too much work, could not
+  do them). Words: bina kaam ke wapas, kaam nahi hua, nahi kar paayi, time nahi tha,
+  kaam vagar pachha aapya, nathi thayu, returned unworked, could not finish. pieces =
+  the unworked pieces. Never a rejection and never work_returned.
 - payment: contractor paid her money. Words: diya, diye, aapya, mila, got, paid (with
   rupees). "100 advance kaata" / "100 kaapya" / "he cut 100 for advance" means
   deduction_amount=100, deduction_reason="advance".
@@ -49,6 +58,9 @@ Rules:
    (at most 6). A return with rejections in the same breath is ONE work_returned event
    (with rejected_pieces). If a later event names no contractor, use the contractor
    named just before it in the same sentence.
+   NEVER drop a number: every count and amount she says belongs to some event. A
+   total with a rejected part ("111 diye, 19 reject") keeps BOTH numbers in one
+   work_returned event, not a lone rejected event.
 9. date_said: copy the day words exactly as said ("kal", "parso", "gai kale", "10 Dec",
    "somvar", "परसों"); never turn them into a date; null when no day is said.
 {context}
@@ -64,6 +76,17 @@ Examples:
 "200... nahi 180 wapas diye, 20 reject, maal wapas nahi diya" ->
 {{"actions":[{{"event_type":"work_returned","pieces":180,"rejected_pieces":20,
 "material_returned":false,"missing_fields":[],"language_detected":"hinglish"}}]}}
+"111 piece of cloth gave to Rahul Mistry, out of which 19 were rejected" ->
+{{"actions":[{{"event_type":"work_returned","contractor_name":"Rahul Mistry","item":"Cloth",
+"pieces":111,"rejected_pieces":19,"rejected_included":true,"missing_fields":[],
+"language_detected":"en"}}]}}
+"Rameshbhai ne 100 piece aapya, emathi 10 reject thaya, maal pachho aapyo" ->
+{{"actions":[{{"event_type":"work_returned","contractor_name":"Rameshbhai","pieces":100,
+"rejected_pieces":10,"rejected_included":true,"material_returned":true,"missing_fields":[],
+"language_detected":"gu"}}]}}
+"Time nahi tha, Rameshbhai ko 25 piece bina kaam ke wapas kar diye" ->
+{{"actions":[{{"event_type":"work_handed_back","contractor_name":"Rameshbhai","pieces":25,
+"missing_fields":[],"language_detected":"hinglish"}}]}}
 "Sethji ne 400 rupiya diye, 100 advance kaata" ->
 {{"actions":[{{"event_type":"payment","contractor_name":"Sethji","amount":400,
 "deduction_amount":100,
@@ -125,7 +148,8 @@ and gives the work out to karigars. For his sentences use these event types:
   iske liye" about an order in the same sentence, or the buyer's name when he names whose
   order it is; else null. Words: ko diye, ko diya, ko de diya.
 - work_returned / rejected: a karigar brought pieces back / he rejected some
-  (contractor_name = the karigar).
+  (contractor_name = the karigar). rejected_included as above.
+- work_handed_back: a karigar gave pieces back unworked (contractor_name = the karigar).
 - payment: HE paid a karigar (contractor_name = the karigar). Words: ko diye (rupees).
 - payment_received: a buyer paid HIM (advance or balance). buyer_name, amount, order_ref.
   Words: advance mila, se mile, jama kiye.
@@ -200,3 +224,37 @@ def build_system_prompt(contractors: list[str], items: list[str], mode: str = "k
     context = ("\n" + "\n".join(lines) + "\n") if lines else ""
     prompt = SYSTEM_PROMPT.format(context=context)
     return prompt + KARKHANA_PROMPT if mode == "karkhana" else prompt
+
+
+SPLIT_PROMPT = """\
+A home-based worker took a batch of pieces from her contractor and is sharing the work
+with fellow women workers. Turn what she said into JSON:
+{{"shares": [{{"helper": name, "pieces": count}}, ...]}}, one entry per person, in the
+order said. She speaks Gujarati, Hindi, Hinglish or English, often mixed.
+Rules:
+1. Extract ONLY what was said. Never add, total or invent numbers. If a person's count
+   is not said, pieces = null.
+2. helper: the person's name with any honorific ("Asha ben", "Meena didi"), ALWAYS in
+   Latin script. "khud / mere paas / myself" is NOT a helper; leave it out.
+3. Self-corrections: keep the LAST value ("50 nahi 60" -> 60).
+4. Number words: das 10, bees 20, pachaas 50, sau 100, dedh sau 150, dhai sau 250,
+   Gujarati vees 20, so 100, dodh so 150, adhi so 250.
+{context}
+Examples:
+"150 piece Asha ko, 50 Meena ko, 20 Rekha ko aur 80 Kamla ben ko" ->
+{{"shares":[{{"helper":"Asha","pieces":150}},{{"helper":"Meena","pieces":50}},
+{{"helper":"Rekha","pieces":20}},{{"helper":"Kamla ben","pieces":80}}],
+"language_detected":"hinglish"}}
+"Gita ben ne so piece aapya, Hansa ne pachaas" ->
+{{"shares":[{{"helper":"Gita ben","pieces":100}},{{"helper":"Hansa","pieces":50}}],
+"language_detected":"gu"}}
+"Give Salma 40 and Noor the rest" ->
+{{"shares":[{{"helper":"Salma","pieces":40}},{{"helper":"Noor","pieces":null}}],
+"language_detected":"en"}}
+"""
+
+
+def build_split_prompt(helpers: list[str]) -> str:
+    """Names she has shared work with before help spelling; nothing else is given."""
+    known = f"Her helpers so far (spell like this if said): {', '.join(helpers)}"
+    return SPLIT_PROMPT.format(context=f"\n{known}\n" if helpers else "")

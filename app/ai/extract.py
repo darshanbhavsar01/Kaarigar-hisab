@@ -4,8 +4,8 @@ No business decisions here."""
 from collections.abc import Callable
 
 from app.ai.llm import AllProvidersFailed, NoProviderConfigured, get_chain
-from app.ai.prompts import build_system_prompt
-from app.schemas import ParsedActions, ParsedEvent
+from app.ai.prompts import build_split_prompt, build_system_prompt
+from app.schemas import ParsedActions, ParsedEvent, ParsedSplit
 
 MAX_TEXT = 500
 
@@ -13,6 +13,8 @@ MAX_TEXT = 500
 # accepted (wrapped by ParsedActions.of). Routes depend on this type so
 # tests can swap in a fake without any network.
 Extractor = Callable[[str, list[str], list[str]], ParsedActions | ParsedEvent]
+# (text, helper names she used before) -> ParsedSplit; swapped for a fake in tests.
+SplitExtractor = Callable[[str, list[str]], ParsedSplit]
 
 
 class ExtractionFailed(Exception):
@@ -37,3 +39,16 @@ def extract(
 
 def get_extractor() -> Extractor:
     return extract
+
+
+def extract_split(text: str, helpers: list[str]) -> ParsedSplit:
+    try:
+        return get_chain().generate(build_split_prompt(helpers), text[:MAX_TEXT], ParsedSplit)
+    except NoProviderConfigured as exc:
+        raise AIKeyMissing from exc
+    except AllProvidersFailed as exc:
+        raise ExtractionFailed from exc
+
+
+def get_split_extractor() -> SplitExtractor:
+    return extract_split

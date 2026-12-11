@@ -140,7 +140,7 @@ def reliability(
     judged = on_time = 0
     for b in batches:
         due = batch_due(b, due_by_batch.get(b.id))
-        last = max((r.on for r in (*b.returns, *b.rejections)), default=None)
+        last = max((r.on for r in (*b.returns, *b.rejections, *b.handbacks)), default=None)
         if le.pending(b) == 0 and last is not None:
             judged += 1
             on_time += last <= due

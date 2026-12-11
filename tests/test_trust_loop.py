@@ -10,6 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlmodel import Session, select
 
+from app import clock
 from app.i18n import get_strings
 from app.models import PaymentClaim, ReturnEntry, ShareLink, utcnow
 from app.routers import parchi_link
@@ -122,14 +123,16 @@ def test_her_side_toast_reply_and_badges(demo_client: TestClient, session: Sessi
     pid = send(demo_client)
     demo_client.post(f"/p/{pid}/respond", data={"answer": "agreed"})
     home = demo_client.get("/").text
-    assert home.count("Rameshbhai ne hisaab maana ✓") == 2  # toast + reply row
-    assert demo_client.get("/").text.count("Rameshbhai ne hisaab maana ✓") == 1  # toast once
+    assert home.count("Rameshbhai ne hisaab maana ✓") == 1  # the toast; replies list below
+    assert "Rameshbhai ne hisaab maana ✓" in demo_client.get("/activity").text
+    assert "Rameshbhai ne hisaab maana ✓" not in demo_client.get("/").text  # toast once
+    assert "Rameshbhai ne hisaab maana ✓" in demo_client.get("/activity").text  # still listed
     detail = demo_client.get("/contractors/1").text
     assert T["badge_verified"] in detail and T["badge_changed"] not in detail
 
     # A new entry on an agreed batch drops its badge to "changed since agreed".
     batch_id = load_ledgers(session, 1)[0].batches[-1].id
-    session.add(ReturnEntry(batch_id=batch_id, pieces_returned=5, date=dt.date.today()))
+    session.add(ReturnEntry(batch_id=batch_id, pieces_returned=5, date=clock.today()))
     session.commit()
     assert T["badge_changed"] in demo_client.get("/contractors/1").text
 
@@ -239,7 +242,7 @@ def test_acknowledgement_for_pramaan_and_pdf(demo_client: TestClient, session: S
     session.expire_all()
     (ack,) = acknowledgements(session, 1)
     assert ack.contractor == "Rameshbhai" and ack.acknowledged == ack.earned
-    assert ack.agreed_on == utcnow().date()
+    assert ack.agreed_on == clock.today()
     assert demo_client.get("/earnings/pramaan.pdf").content.startswith(b"%PDF")
 
 

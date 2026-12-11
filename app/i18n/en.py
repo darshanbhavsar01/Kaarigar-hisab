@@ -557,4 +557,81 @@ STRINGS: dict[str, str] = {
     "material_came_back": "Back",
     "material_left": "Still out",
     "material_settle": "The rest was used",
+    "vasooli_paid_today": "{amount} due · part paid today",
+    "ask_pieces_handed_back": "How many pieces did you give back unworked?",
+    "err_part_bigger": (
+        "You said {part} rejected out of {total}. That cannot be; please say it again."
+    ),
+    "title_handed_back": "Given back unworked",
+    "title_handed_back_by": "Came back unworked",
+    "label_handed_back": "Back unworked",
+    "handed_back_note": "No money for these, and not a rejection",
+    "label_given_total": "Given in all",
+    "say_handed_back": "{pieces} pieces given back to {contractor} without work.",
+    "say_out_of": "{total} pieces given to {contractor}, {pieces} accepted.",
+    "warn_unplaced": (
+        "You also said {numbers}, but it is not in any entry below. If something is missing, tap "
+        "Change and say it again."
+    ),
+    "err_repeat": (
+        "Entry {i} is already saved for today. If it is a new one, tick 'Yes, this is a new entry'."
+    ),
+    "repeat_note": "This same entry is already saved for this day.",
+    "repeat_again": "Yes, this is a new entry",
+    "event_handed_back": "{pieces} pieces given back to {contractor} unworked",
+    "stmt_handed_back": ", {n} given back unworked",
+    "split_section": "Shared with fellow workers",
+    "split_summary": "Shared: {shared} pieces · You can still share: {left}",
+    "split_paid": "Paid",
+    "split_mark_paid": "I paid her",
+    "split_owed": "Still to give them: {amount}",
+    "split_none": "You have not shared this work with anyone.",
+    "split_button": "Share work",
+    "split_title": "Share work",
+    "split_can_share": "You can share",
+    "split_already": "{n} pieces already shared",
+    "split_how": "Say who got how many pieces:",
+    "split_example": "150 to Asha, 50 to Meena, 20 to Rekha",
+    "split_private": "This is your own record. It does not change what your contractor owes you.",
+    "split_confirm_title": "Work shared",
+    "split_total": "Shared now",
+    "split_left": "Stays with you",
+    "split_err_empty": "Please say who got how many pieces. For example: 150 to Asha, 50 to Meena.",
+    "split_err_name": "I did not catch one of the names. Please say it again with every name.",
+    "split_err_pieces": "How many pieces did {name} get? Please say it again with every number.",
+    "split_err_over": (
+        "You got {limit} pieces, but you are sharing {asked}. That is {over} too many. Please say "
+        "it again with fewer."
+    ),
+    "split_err_over_again": (
+        "You got {limit} pieces and already shared {already}. {asked} more is {over} too many. "
+        "Please say it again with fewer."
+    ),
+    "split_err_changed": "Not saved: the pieces changed in the meantime. Please say it again.",
+    "split_say_row": "{pieces} to {name}.",
+    "split_say_left": "{n} stay with you.",
+    "batch_say": (
+        "{item} from {contractor}: {pieces} pieces, {pending} still pending, earned {earned}."
+    ),
+    "see_all_alerts": "See all {n}",
+    "my_contractors": "My contractors",
+    "pieces_pending_short": "{n} pieces pending",
+    "see_all_contractors": "All {n} contractors",
+    "see_all_activity": "All entries",
+    "more_title": "More",
+    "more_sub": "Register photo, parchi check, reminders",
+    "more_sub_karkhana": "Register photo, reminders",
+    "activity_title": "All entries",
+    "alerts_none": "Nothing needs your attention right now.",
+    "more_khata_sub": "Add a page of your notebook from a photo",
+    "more_parchi_sub": "Check a contractor's chit against your book",
+    "more_vasooli_sub": "Polite reminders, sent only when you tap",
+    "show_more": "Show more",
+    "full_account": "Full account",
+    "more_alerts": "{n} more alerts",
+    "open_work_title": "Work in hand",
+    "no_open_work": "No work pending with this contractor.",
+    "done_work": "Finished work ({n})",
+    "more_payments": "{n} earlier payments",
+    "event_handed_back_by": "{karigar} gave back {pieces} pieces unworked",
 }

@@ -242,7 +242,11 @@ def test_saving_twice_or_after_batch_filled_is_safe(demo_client, voice) -> None:
     assert confirm(demo_client, first).status_code == 204
     assert confirm(demo_client, first).status_code == 204  # double tap: no second row
     assert len(rows(ReturnEntry)) == before + 1
-    assert "Save nahi hua" in confirm(demo_client, second).text
+    # The same entry again the same day is refused unless she says it is new...
+    assert "pehle se save hai" in confirm(demo_client, second).text
+    # ...and even then the batch guard holds (that batch has nothing left): nothing saved.
+    assert "Save nahi hua" in confirm(demo_client, second, again="0").text
+    assert len(rows(ReturnEntry)) == before + 1
 
 
 # --- Payments ---
@@ -334,7 +338,7 @@ def test_redirect_after_save_stays_on_same_site(demo_client, voice) -> None:
         headers={"HX-Request": "true", "HX-Current-URL": "http://evil.example//evil.example/x"},
     )  # fmt: skip
     assert response.headers["HX-Redirect"] == "/?saved=1"
-    sheet = say(demo_client, voice, "y", event_type="payment", contractor_name="Sethji", amount=5.0)
+    sheet = say(demo_client, voice, "y", event_type="payment", contractor_name="Sethji", amount=6.0)
     response = demo_client.post(
         "/compose/confirm", data={"token": token(sheet)},
         headers={"HX-Current-URL": "http://testserver/contractors/2"},

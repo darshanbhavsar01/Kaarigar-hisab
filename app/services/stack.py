@@ -14,6 +14,7 @@ from dataclasses import dataclass
 
 from pydantic import BaseModel
 
+from app import clock
 from app.i18n import Strings
 from app.i18n.date_words import DIGITS
 from app.ledger.engine import ZERO
@@ -21,6 +22,7 @@ from app.models import (
     Batch,
     Contractor,
     CustomerOrder,
+    HandBack,
     MaterialIssue,
     OrderCost,
     Payment,
@@ -100,7 +102,7 @@ def resolve_stack(
     stack: Stack, ledgers: list[ContractorLedger], t: Strings, today: dt.date | None = None
 ) -> StackOutcome:
     """First open question (one at a time), a notice, or every action ready."""
-    today = today or dt.date.today()
+    today = today or clock.today()
     current, steps, total = ledgers, [], len(stack.drafts)
     for i, draft in enumerate(stack.drafts):
         resolver = karkhana_compose.resolve if draft.mode == "karkhana" else compose.resolve
@@ -149,6 +151,7 @@ def _copy(ledger: ContractorLedger) -> ContractorLedger:
         ledger, batches=list(ledger.batches), returns=list(ledger.returns),
         rejections=list(ledger.rejections), payments=list(ledger.payments),
         orders=list(ledger.orders), costs=list(ledger.costs), materials=list(ledger.materials),
+        handbacks=list(ledger.handbacks), shares=list(ledger.shares),
     )  # fmt: skip
 
 
@@ -176,6 +179,9 @@ def simulate(
         _simulate_order(target, p, when)
     elif p.kind in {"material_issued", "material_back"}:
         _simulate_material(target, p, when)
+    elif p.kind == "work_handed_back":
+        assert p.batch_id is not None
+        target.handbacks.append(HandBack(batch_id=p.batch_id, pieces=p.pieces, date=when))
     else:
         assert p.batch_id is not None
         if p.pieces:

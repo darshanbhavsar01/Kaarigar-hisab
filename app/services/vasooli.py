@@ -13,6 +13,7 @@ from dataclasses import dataclass
 
 from sqlmodel import Session
 
+from app import clock
 from app.i18n import Strings, format_date
 from app.i18n.numbers import format_inr
 from app.ledger import engine as le
@@ -64,7 +65,7 @@ def queue(
     ledgers = load_ledgers(session, worker.id)
     sent = sharing.worker_links(session, worker.id)
     sender = (worker.business_name or worker.name) if worker.mode == "karkhana" else worker.name
-    ctx = _Ctx(t, worker.language, sender, now.date(), _live(sent, now), url)
+    ctx = _Ctx(t, worker.language, sender, clock.local_date(now), _live(sent, now), url)
     if worker.mode == "karkhana":
         rows = _bill_rows(ledgers, ctx) + _work_rows(ledgers, ctx)
     else:
@@ -118,7 +119,8 @@ def _due_rows(ledgers: list[ContractorLedger], ctx: _Ctx) -> list[VasooliRow]:
         last = max((p.date for p in x.payments), default=None)
         since = last or min(b.date for b in x.batches)
         days, amount = (ctx.today - since).days, format_inr(due)
-        key = "vasooli_due_reason" if last else "vasooli_never_paid"
+        key = "vasooli_never_paid" if last is None else "vasooli_due_reason"
+        key = "vasooli_paid_today" if days == 0 and last else key
         message = ctx.t["remind_due"].format(
             name=x.contractor.name, amount=amount, sender=ctx.sender
         )
@@ -183,7 +185,7 @@ def _link_rows(ledgers: list[ContractorLedger], ctx: _Ctx, done: set[Key]) -> li
     """Live links nobody answered, unless that person already has a row above."""
     people, rows = {x.id: x for x in ledgers}, []
     for key, link in ctx.live.items():
-        sent_on = sharing.aware(link.created_at).date()
+        sent_on = clock.local_date(link.created_at)
         days = munim.link_waiting_days(sent_on, link.response is not None, ctx.today)
         if days is None or key in done or key[0] not in people:
             continue

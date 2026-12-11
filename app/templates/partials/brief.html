@@ -8,7 +8,16 @@
     {{ suno(brief.speech, t, autoplay=autoplay) }}
   </div>
   <ul class="mt-2 space-y-1">
-    {% for line in brief.lines %}<li class="text-body">{{ line }}</li>{% endfor %}
+    {% for line in brief.lines[:2] %}<li class="text-body">{{ line }}</li>{% endfor %}
   </ul>
+  {% if brief.lines | length > 2 %}
+  {# The rest of the brief is spoken by Suno anyway; on screen it waits behind one tap. #}
+  <details class="group mt-1">
+    <summary class="inline-flex min-h-12 cursor-pointer list-none items-center text-label font-medium text-brand">{{ t.show_more }}</summary>
+    <ul class="space-y-1">
+      {% for line in brief.lines[2:] %}<li class="text-body">{{ line }}</li>{% endfor %}
+    </ul>
+  </details>
+  {% endif %}
 </section>
 {% endif %}

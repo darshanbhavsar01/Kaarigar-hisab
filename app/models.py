@@ -3,7 +3,7 @@
 import datetime as dt
 from decimal import Decimal
 
-from sqlalchemy import Column, String, UniqueConstraint, text
+from sqlalchemy import Column, String, UniqueConstraint, event, text
 from sqlalchemy.types import TypeDecorator
 from sqlmodel import Field, SQLModel
 
@@ -48,18 +48,34 @@ class Worker(SQLModel, table=True):
     created_at: dt.datetime = Field(default_factory=utcnow)
 
 
+def name_key(name: str) -> str:
+    """One spelling per person: "Ramesh bhai", "rameshbhai" and "Ramesh-Bhai" are one
+    contractor. Letters of every script are kept; spaces and punctuation are not."""
+    return "".join(ch for ch in name.casefold() if ch.isalnum())
+
+
 class Contractor(SQLModel, table=True):
     """The other side of a book: her contractor, or (karkhana mode) a karigar or a buyer."""
 
+    # The same person twice in one book splits her dues across two pages; db.init_db
+    # adds this as a unique index on databases created before the column existed.
+    __table_args__ = (UniqueConstraint("worker_id", "kind", "name_key"),)
     id: int | None = Field(default=None, primary_key=True)
     worker_id: int = Field(foreign_key="worker.id", index=True)
     name: str
+    name_key: str = Field(default="", sa_column_kwargs={"server_default": text("''")})
     phone: str | None = None
     # contractor (her book) | karigar | buyer (his book). Karigar rows use the same
     # Batch / Return / Rejection / Payment maths; only the labels change direction.
     kind: str = Field(default="contractor",
                       sa_column_kwargs={"server_default": text("'contractor'")})  # fmt: skip
     created_at: dt.datetime = Field(default_factory=utcnow)
+
+
+@event.listens_for(Contractor, "before_insert")
+@event.listens_for(Contractor, "before_update")
+def _set_name_key(mapper: object, connection: object, row: Contractor) -> None:
+    row.name_key = name_key(row.name)
 
 
 class CustomerOrder(SQLModel, table=True):
@@ -124,6 +140,29 @@ class Rejection(SQLModel, table=True):
     reason: str | None = None
     material_returned: bool = False
     date: dt.date
+
+
+class HandBack(SQLModel, table=True):
+    """Pieces given back unworked ("time nahi tha, 5 wapas kar diye"). They leave the
+    batch without earning anything and are not a rejection of her work."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    batch_id: int = Field(foreign_key="batch.id", index=True)
+    pieces: int
+    date: dt.date
+
+
+class WorkShare(SQLModel, table=True):
+    """Her informal split of one batch with fellow workers ("150 Asha ko, 50 Meena ko").
+    Kept beside her book, never in it: her contractor still owes her for the whole batch."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    batch_id: int = Field(foreign_key="batch.id", index=True)
+    helper: str
+    pieces: int
+    date: dt.date
+    paid_on: dt.date | None = None  # when she handed the helper her share of the money
+    voice_log_id: int | None = Field(default=None, foreign_key="voicelog.id")
 
 
 class Payment(SQLModel, table=True):

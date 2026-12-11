@@ -1,0 +1,30 @@
+{
+  "text": "Rahul Mistry ko 111 piece diye, jisme se 19 reject hue",
+  "output": {
+    "event_type": "work_returned",
+    "contractor_name": "Rahul Mistry",
+    "item": null,
+    "pieces": 111,
+    "rejected_pieces": 19,
+    "rejected_included": true,
+    "rate_per_piece": null,
+    "amount": null,
+    "deduction_amount": null,
+    "deduction_reason": null,
+    "material_returned": null,
+    "query_type": null,
+    "buyer_name": null,
+    "order_ref": null,
+    "due_said": null,
+    "description": null,
+    "material": null,
+    "quantity": null,
+    "unit": null,
+    "date_said": null,
+    "missing_fields": [
+      "item"
+    ],
+    "language_detected": "hinglish",
+    "confidence": 0.0
+  }
+}

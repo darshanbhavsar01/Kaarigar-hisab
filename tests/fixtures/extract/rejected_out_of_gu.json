@@ -1,0 +1,28 @@
+{
+  "text": "Rameshbhai ne 100 piece aapya, emathi 10 reject thaya",
+  "output": {
+    "event_type": "work_returned",
+    "contractor_name": "Rameshbhai",
+    "item": null,
+    "pieces": 100,
+    "rejected_pieces": 10,
+    "rejected_included": true,
+    "rate_per_piece": null,
+    "amount": null,
+    "deduction_amount": null,
+    "deduction_reason": null,
+    "material_returned": null,
+    "query_type": null,
+    "buyer_name": null,
+    "order_ref": null,
+    "due_said": null,
+    "description": null,
+    "material": null,
+    "quantity": null,
+    "unit": null,
+    "date_said": null,
+    "missing_fields": [],
+    "language_detected": "gu",
+    "confidence": 0.0
+  }
+}

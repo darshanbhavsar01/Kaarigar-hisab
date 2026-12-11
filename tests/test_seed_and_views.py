@@ -65,8 +65,11 @@ def test_home_view(session: Session) -> None:
         "Aari embroidery (5 Dec): 20 rejected pieces, material not returned",
         "Aari embroidery: rate cut from ₹3.00 to ₹2.50",
     ]
-    assert len(view.recent) == 5
+    assert len(view.recent) == 3  # Home stays short; the rest is on /activity
     assert view.recent[0].text == "80 pieces returned to Rameshbhai"
+    assert [c.name for c in view.contractors] == ["Rameshbhai", "Sethji"]  # most due first
+    all_rows = ledger_view.all_activity(ledger_view.load_ledgers(session, worker.id), T)
+    assert len(all_rows) > 5 and all_rows[:3] == view.recent
 
 
 def test_contractor_cards_sorted_by_due_with_status(session: Session) -> None:
@@ -86,10 +89,11 @@ def test_contractor_detail(session: Session) -> None:
     ramesh = ledger_view.load_ledgers(session, worker.id)[0]
     d = ledger_view.contractor_detail(session, worker.id, ramesh.id, T)
     assert d is not None
+    # One of each kind first (the page shows two), so the rate cut is never hidden.
     assert [a.text for a in d.alerts] == [
         "Aari embroidery (5 Dec): 20 rejected pieces, material not returned",
-        "10% rejected in the Aari embroidery (5 Dec) batch",
         "Aari embroidery: rate cut from ₹3.00 to ₹2.50",
+        "10% rejected in the Aari embroidery (5 Dec) batch",
     ]
     newest, _, oldest = d.batches
     assert (newest.rate, newest.pending, newest.bar, newest.alert_severity) == (

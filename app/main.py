@@ -11,6 +11,7 @@ from sqlmodel import Session
 from app.config import get_settings
 from app.db import get_engine, init_db
 from app.routers import (
+    batches,
     compose,
     karkhana,
     media,
@@ -96,6 +97,7 @@ def create_app() -> FastAPI:
     app.include_router(parchi_link.router)
     app.include_router(trust.router)
     app.include_router(karkhana.router)
+    app.include_router(batches.router)
     app.include_router(pages.router)
     return app
 

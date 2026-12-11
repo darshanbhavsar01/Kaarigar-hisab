@@ -1,11 +1,11 @@
 {% extends "base.html" %}
-{% from "partials/ui.html" import icon, status_pill, due_amount, alert_banner, suno %}
+{% from "partials/ui.html" import icon, status_pill, due_amount, alert_banner, suno, back_link %}
 {% block title %}{{ d.card.name }} · {{ t.app_name }}{% endblock %}
 {% block bottom_pad %}pb-64{% endblock %}
 {% block content %}
-<a href="/contractors{{ '?kind=karigar' if book == 'karkhana' else '' }}" class="mt-4 inline-flex min-h-12 items-center text-label font-medium text-text-muted">
-  {{ icon("chevron-left", "size-5") }}{{ t.back }}
-</a>
+{# One contractor (or, in his book, one karigar): what is due and the work still open
+   first; finished batches, older payments and extra alerts wait behind one tap. #}
+{{ back_link("/contractors" ~ ("?kind=karigar" if book == "karkhana" else ""), t.back) }}
 
 <header class="rounded-card border border-border bg-surface p-5">
   <div class="flex items-start justify-between gap-3">
@@ -20,11 +20,17 @@
     {{ suno(d.card.speech, t) }}
   </div>
   <dl class="mt-4 grid grid-cols-2 gap-x-3 gap-y-4 border-t border-border pt-4">
-    <div><dt class="text-caption text-text-muted">{{ t.earned }}</dt><dd class="num text-h2 font-semibold">{{ d.summary.earned | inr }}</dd></div>
-    <div><dt class="text-caption text-text-muted">{{ t.paid }}</dt><dd class="num text-h2 font-semibold">{{ d.summary.paid | inr }}</dd></div>
     <div><dt class="text-caption text-text-muted">{{ t.pending }}</dt><dd class="num text-h2 font-semibold">{{ d.summary.pending }}</dd></div>
     <div><dt class="text-caption text-text-muted">{{ t.rejection }}</dt><dd class="num text-h2 font-semibold">{{ d.summary.rejection_rate | pct }}</dd></div>
   </dl>
+  <details class="mt-2">
+    <summary class="inline-flex min-h-12 cursor-pointer list-none items-center text-label font-medium text-brand">{{ t.full_account }}</summary>
+    <dl class="grid grid-cols-2 gap-x-3 gap-y-4 pb-2">
+      <div><dt class="text-caption text-text-muted">{{ t.earned }}</dt><dd class="num text-h2 font-semibold">{{ d.summary.earned | inr }}</dd></div>
+      <div><dt class="text-caption text-text-muted">{{ t.paid }}</dt><dd class="num text-h2 font-semibold">{{ d.summary.paid | inr }}</dd></div>
+      {% if d.summary.agreed_deductions > 0 %}<div><dt class="text-caption text-text-muted">{{ t.label_deducted }}</dt><dd class="num text-h2 font-semibold">{{ d.summary.agreed_deductions | inr }}</dd></div>{% endif %}
+    </dl>
+  </details>
   {% if trust.reply %}
   <p class="mt-4 flex items-start gap-2 rounded-card {{ 'bg-success-soft' if trust.reply.agreed else 'bg-warning-soft' }} p-3 text-label">
     <span class="{{ 'text-success' if trust.reply.agreed else 'text-warning' }}">{{ icon("check" if trust.reply.agreed else "circle-alert", "size-5") }}</span>
@@ -37,27 +43,41 @@
      class="mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-btn bg-brand text-label font-semibold text-white">
     {{ icon("share-2", "size-5") }}{{ t.share_statement }}
   </a>
-  <a href="/share/{{ d.card.id }}?to=organiser"
-     class="mt-3 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-btn border border-border text-label font-medium text-text">
-    {{ icon("users", "size-5") }}{{ t.share_to_organiser }}
-  </a>
   {% endif %}
 </header>
 
 {% if d.alerts %}
 <ul class="mt-4 space-y-3">
-  {% for alert in d.alerts %}<li>{{ alert_banner(alert, t) }}</li>{% endfor %}
+  {% for alert in d.alerts[:2] %}<li>{{ alert_banner(alert, t) }}</li>{% endfor %}
 </ul>
+{% if d.alerts | length > 2 %}
+<details class="mt-2">
+  <summary class="inline-flex min-h-12 cursor-pointer list-none items-center text-label font-medium text-brand">{{ t.more_alerts.format(n=d.alerts | length - 2) }}</summary>
+  <ul class="space-y-3">
+    {% for alert in d.alerts[2:] %}<li>{{ alert_banner(alert, t) }}</li>{% endfor %}
+  </ul>
+</details>
+{% endif %}
 {% endif %}
 
+{% set open_batches = d.batches | selectattr("pending") | list %}
+{% set done_batches = d.batches | rejectattr("pending") | list %}
 <section class="mt-6" aria-labelledby="batches-title">
-  <h2 id="batches-title" class="text-h2 font-semibold">{{ t.batches_title }}</h2>
-  {% if d.batches %}
+  <h2 id="batches-title" class="text-h2 font-semibold">{{ t.open_work_title }}</h2>
+  {% if open_batches %}
   <ul class="mt-3 space-y-3">
-    {% for b in d.batches %}<li>{% include "partials/batch_row.html" %}</li>{% endfor %}
+    {% for b in open_batches %}<li>{% include "partials/batch_row.html" %}</li>{% endfor %}
   </ul>
   {% else %}
-  <p class="mt-3 text-body text-text-muted">{{ t.no_batches }}</p>
+  <p class="mt-3 text-body text-text-muted">{{ t.no_open_work if d.batches else t.no_batches }}</p>
+  {% endif %}
+  {% if done_batches %}
+  <details class="mt-3">
+    <summary class="inline-flex min-h-12 cursor-pointer list-none items-center text-label font-medium text-brand">{{ t.done_work.format(n=done_batches | length) }}</summary>
+    <ul class="space-y-3">
+      {% for b in done_batches %}<li>{% include "partials/batch_row.html" %}</li>{% endfor %}
+    </ul>
+  </details>
   {% endif %}
 </section>
 
@@ -96,8 +116,9 @@
 <section class="mt-6" aria-labelledby="payments-title">
   <h2 id="payments-title" class="text-h2 font-semibold">{{ t.payments_title }}</h2>
   {% if d.payments %}
+  {% macro payment_rows(rows) %}
   <ul class="mt-3 divide-y divide-border rounded-card border border-border bg-surface">
-    {% for p in d.payments %}
+    {% for p in rows %}
     <li class="flex min-h-14 items-center gap-3 px-4 py-3">
       <span class="text-success">{{ icon("banknote") }}</span>
       <div class="flex-1">
@@ -112,9 +133,25 @@
     </li>
     {% endfor %}
   </ul>
+  {% endmacro %}
+  {{ payment_rows(d.payments[:3]) }}
+  {% if d.payments | length > 3 %}
+  <details class="mt-2">
+    <summary class="inline-flex min-h-12 cursor-pointer list-none items-center text-label font-medium text-brand">{{ t.more_payments.format(n=d.payments | length - 3) }}</summary>
+    {{ payment_rows(d.payments[3:]) }}
+  </details>
+  {% endif %}
   {% else %}
   <p class="mt-3 text-body text-text-muted">{{ t.no_payments }}</p>
   {% endif %}
 </section>
+
+{% if book != "karkhana" %}
+{# Rarely needed: a private copy for her organiser (with rejection and rate details). #}
+<a href="/share/{{ d.card.id }}?to=organiser"
+   class="mt-6 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-btn border border-border text-label font-medium text-text">
+  {{ icon("users", "size-5") }}{{ t.share_to_organiser }}
+</a>
+{% endif %}
 {% endblock %}
 {% block composer %}{% include "partials/composer.html" %}{% endblock %}

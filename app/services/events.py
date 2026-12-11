@@ -10,6 +10,7 @@ from app.models import (
     Batch,
     Contractor,
     CustomerOrder,
+    HandBack,
     MaterialIssue,
     OrderCost,
     Payment,
@@ -17,13 +18,24 @@ from app.models import (
     ReturnEntry,
     VoiceLog,
     WorkDay,
+    name_key,
 )
 from app.services.compose import PendingEvent
+from app.services.duplicates import is_repeat
 from app.services.ledger_view import ContractorLedger, load_ledgers
 
 
 class AlreadySaved(Exception):
     """The same sentence was confirmed twice (double tap); nothing is written again."""
+
+
+class RepeatEntry(le.LedgerError):
+    """This entry is already in her book (same person, numbers and day) and she did not
+    say it is a new one. `slot` is its position in the sentence."""
+
+    def __init__(self, slot: int) -> None:
+        super().__init__(f"entry {slot + 1} is already saved")
+        self.slot = slot
 
 
 def apply(
@@ -35,11 +47,12 @@ def apply(
 
 def apply_many(
     session: Session, worker_id: int, log_id: int, items: list[tuple[PendingEvent, bool]],
-    today: dt.date,
+    today: dt.date, again: frozenset[int] = frozenset(),
 ) -> list[int]:  # fmt: skip
     """Save every confirmed action of one sentence, all or nothing, in spoken order, and
     return their contractor ids. Each action re-checks every guard against the ledger as
-    it stands after the actions before it; the caller rolls back on LedgerError."""
+    it stands after the actions before it; the caller rolls back on LedgerError.
+    `again`: slots she marked as a new entry although the same one is already saved."""
     log = session.get(VoiceLog, log_id)
     if log is None or log.worker_id != worker_id:
         raise le.LedgerError("unknown voice log")
@@ -51,6 +64,8 @@ def apply_many(
     for pending, deduction_agreed in items:
         real = _real_ids(pending, made)
         ledgers = {x.id: x for x in load_ledgers(session, worker_id)}
+        if real.slot not in again and is_repeat(real, list(ledgers.values()), today):
+            raise RepeatEntry(real.slot)
         created = _apply_one(session, worker_id, real, deduction_agreed, today, ledgers)
         for field_name, real_id in created.items():
             made[field_name][-(pending.slot + 1)] = real_id
@@ -179,9 +194,10 @@ def _contractor_id(
     name = (pending.new_contractor or "").strip()
     if not name:
         raise le.LedgerError("no contractor")
-    # Reuse an exact same-name contractor of the same kind instead of a duplicate.
+    # Reuse a same-name contractor of the same kind ("Ramesh bhai" = "Rameshbhai")
+    # instead of a duplicate; the database refuses a second one anyway.
     for ledger in ledgers.values():
-        same = ledger.contractor.name.casefold() == name.casefold()
+        same = ledger.contractor.name_key == name_key(name)
         if same and ledger.kind == pending.new_kind:
             return ledger.id
     contractor = Contractor(worker_id=worker_id, name=name, kind=pending.new_kind)
@@ -198,6 +214,9 @@ def _add_work(
     if batch is None:
         raise le.LedgerError("batch not found")
     le.check_can_add(batch, pending.pieces + pending.rejected_pieces)
+    if pending.kind == "work_handed_back":
+        session.add(HandBack(batch_id=batch.id, pieces=pending.pieces, date=today))
+        return
     if pending.pieces:
         session.add(ReturnEntry(batch_id=batch.id, pieces_returned=pending.pieces, date=today))
     if pending.rejected_pieces:

@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% from "partials/ui.html" import icon, back_link %}
+{% block title %}{{ t.split_title }} · {{ t.app_name }}{% endblock %}
+{% block content %}
+{# Her informal split of one batch: she says who got how many pieces, the app checks it
+   tallies, shows a confirm sheet, and saves only on "Haan, sahi hai". The contractor's
+   book is not touched. A plain textarea, so Wispr Flow can dictate into it. #}
+{{ back_link("/batches/" ~ b.batch_id, b.item) }}
+
+<header>
+  <h1 class="text-h1 font-semibold">{{ t.split_title }}</h1>
+  <p class="text-label text-text-muted">{{ b.item }} · {{ b.contractor }}</p>
+</header>
+
+<section class="mt-4 rounded-card border border-border bg-surface p-5" aria-labelledby="can-share">
+  <p id="can-share" class="text-label font-medium text-text-muted">{{ t.split_can_share }}</p>
+  <p class="num mt-1 text-display">{{ b.can_share }} <span class="text-h2 text-text-muted">{{ t.unit_pieces }}</span></p>
+  {% if b.shared %}<p class="mt-1 text-label text-text-muted">{{ t.split_already.format(n=b.shared) }}</p>{% endif %}
+</section>
+
+<p class="mt-4 text-body text-text-muted">{{ t.split_how }}</p>
+<p class="mt-1 text-body font-medium">“{{ t.split_example }}”</p>
+
+<div id="split-result" class="mt-4" aria-live="polite"></div>
+
+<form id="split-form" hx-post="/batches/{{ b.batch_id }}/split" hx-target="#split-result"
+      hx-disabled-elt="find button[type=submit]"
+      class="mt-2 rounded-card border border-border bg-surface p-3 shadow-[0_8px_24px_rgba(28,27,26,0.08)]">
+  <label for="split-text" class="sr-only">{{ t.split_title }}</label>
+  <textarea id="split-text" name="text" rows="3" maxlength="500" placeholder="{{ t.composer_placeholder }}"
+            class="block w-full resize-none rounded-btn border-0 bg-transparent px-1 text-body placeholder:text-text-muted focus:outline-none"></textarea>
+  <div class="mt-2 flex justify-end">
+    <button type="submit" class="group inline-flex min-h-12 items-center gap-2 rounded-btn bg-brand px-5 text-label font-semibold text-white disabled:opacity-70">
+      <span class="group-disabled:hidden inline-flex items-center gap-2">{{ icon("send", "size-5") }}{{ t.send }}</span>
+      <span class="hidden group-disabled:inline">{{ t.listening }}</span>
+    </button>
+  </div>
+</form>
+<p class="mt-3 text-caption text-text-muted">{{ t.split_private }}</p>
+{% endblock %}

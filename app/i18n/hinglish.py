@@ -543,4 +543,80 @@ STRINGS: dict[str, str] = {
     "material_came_back": "Wapas",
     "material_left": "Baaki",
     "material_settle": "Baaki kaam mein lag gaya",
+    "vasooli_paid_today": "{amount} baaki · aaj kuch payment mila",
+    "ask_pieces_handed_back": "Kitne piece bina kaam ke wapas kiye?",
+    "err_part_bigger": (
+        "Aapne {total} mein se {part} reject bola. Yeh ho nahi sakta; dobara boliye."
+    ),
+    "title_handed_back": "Bina kaam wapas diya",
+    "title_handed_back_by": "Bina kaam wapas aaya",
+    "label_handed_back": "Bina kaam wapas",
+    "handed_back_note": "Inka paisa nahi banta, aur yeh reject nahi hai",
+    "label_given_total": "Kul diye",
+    "say_handed_back": "{contractor} ko {pieces} piece bina kaam ke wapas.",
+    "say_out_of": "{contractor} ko {total} piece diye, {pieces} paas hue.",
+    "warn_unplaced": (
+        "Aapne {numbers} bhi bola tha, par woh neeche kisi entry mein nahi hai. Kuch chhoot gaya "
+        "ho to 'Badlo' dabakar dobara boliye."
+    ),
+    "err_repeat": (
+        "Entry {i} aaj ke liye pehle se save hai. Nayi hai to 'Haan, yeh nayi entry hai' par tick "
+        "kijiye."
+    ),
+    "repeat_note": "Yahi entry is din ke liye pehle se save hai.",
+    "repeat_again": "Haan, yeh nayi entry hai",
+    "event_handed_back": "{contractor} ko {pieces} piece bina kaam wapas diye",
+    "stmt_handed_back": ", {n} bina kaam wapas",
+    "split_section": "Saathiyon ke saath baanta",
+    "split_summary": "Baanta: {shared} piece · Aur baant sakti hain: {left}",
+    "split_paid": "Paisa diya",
+    "split_mark_paid": "Paisa de diya",
+    "split_owed": "Inhe abhi dena hai: {amount}",
+    "split_none": "Yeh kaam abhi kisi ke saath nahi baanta.",
+    "split_button": "Kaam baanto",
+    "split_title": "Kaam baanto",
+    "split_can_share": "Aap baant sakti hain",
+    "split_already": "{n} piece pehle baant chuki hain",
+    "split_how": "Boliye kise kitne piece diye:",
+    "split_example": "150 Asha ko, 50 Meena ko, 20 Rekha ko",
+    "split_private": "Yeh aapka apna hisaab hai. Isse seth ka baaki nahi badalta.",
+    "split_confirm_title": "Kaam baanta",
+    "split_total": "Abhi baanta",
+    "split_left": "Aapke paas",
+    "split_err_empty": "Boliye kise kitne piece diye. Jaise: 150 Asha ko, 50 Meena ko.",
+    "split_err_name": "Ek naam samajh nahi aaya. Har naam ke saath dobara boliye.",
+    "split_err_pieces": "{name} ko kitne piece diye? Har ek ki ginti ke saath dobara boliye.",
+    "split_err_over": (
+        "Aapko {limit} piece mile the, par aap {asked} baant rahi hain. Yeh {over} zyada hai. Kam "
+        "karke dobara boliye."
+    ),
+    "split_err_over_again": (
+        "Aapko {limit} piece mile the aur {already} pehle baant chuki hain. {asked} aur dene se "
+        "{over} zyada ho jayenge. Kam karke dobara boliye."
+    ),
+    "split_err_changed": "Save nahi hua, beech mein ginti badal gayi. Dobara boliye.",
+    "split_say_row": "{name} ko {pieces}.",
+    "split_say_left": "Aapke paas {n} bache.",
+    "batch_say": "{contractor} ka {item}: {pieces} piece, {pending} baaki, kamai {earned}.",
+    "see_all_alerts": "Sab dekho ({n})",
+    "my_contractors": "Mere seth",
+    "pieces_pending_short": "{n} piece baaki",
+    "see_all_contractors": "Sab seth ({n})",
+    "see_all_activity": "Saari entry dekho",
+    "more_title": "Aur",
+    "more_sub": "Khata photo, parchi milao, yaad dilao",
+    "more_sub_karkhana": "Khata photo, yaad dilao",
+    "activity_title": "Saari entry",
+    "alerts_none": "Abhi kisi baat par dhyan dene ki zaroorat nahi.",
+    "more_khata_sub": "Apni copy ka panna photo se jodiye",
+    "more_parchi_sub": "Seth ki parchi apne hisaab se milaiye",
+    "more_vasooli_sub": "Vinamra yaad, aapke tap karne par hi jaati hai",
+    "show_more": "Aur dekho",
+    "full_account": "Poora hisaab",
+    "more_alerts": "{n} aur chetavni",
+    "open_work_title": "Haath mein kaam",
+    "no_open_work": "Is seth ka koi kaam baaki nahi.",
+    "done_work": "Pura hua kaam ({n})",
+    "more_payments": "{n} purane payment",
+    "event_handed_back_by": "{karigar} ne {pieces} piece bina kaam wapas kiye",
 }
