@@ -346,6 +346,16 @@ def test_contractor_page_puts_open_work_first(demo_client: TestClient) -> None:
     assert 'href="/batches/' in page
 
 
+def test_contractor_page_opens_when_he_paid_in_advance(demo_client: TestClient) -> None:
+    # Paid more than she earned: nothing is left to get, and the page must still open.
+    ramesh = next(c for c in rows(Contractor) if c.name == "Rameshbhai")
+    with Session(get_engine()) as s:
+        s.add(Payment(contractor_id=ramesh.id or 0, amount=D("5000"), date=TODAY))
+        s.commit()
+    reply = demo_client.get(f"/contractors/{ramesh.id}")
+    assert reply.status_code == 200 and "₹0" in html.unescape(reply.text)
+
+
 @pytest.mark.parametrize("path", ["/activity", "/alerts", "/more"])
 def test_secondary_pages_open(demo_client: TestClient, path: str) -> None:
     assert demo_client.get(path).status_code == 200

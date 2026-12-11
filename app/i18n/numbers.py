@@ -19,9 +19,10 @@ def group_indian(whole: int) -> str:
     return ",".join([head, *pairs, tail])
 
 
-def format_inr(amount: Decimal, always_paise: bool = False) -> str:
+def format_inr(amount: Decimal | int, always_paise: bool = False) -> str:
     """₹1,23,456.50; whole amounts drop '.00' unless always_paise (used for rates)."""
-    value = amount.quantize(PAISA, rounding=ROUND_HALF_UP)
+    # Templates can hand over a plain 0 (e.g. "[due, 0] | max"); an int converts exactly.
+    value = Decimal(amount).quantize(PAISA, rounding=ROUND_HALF_UP)
     sign = "-" if value < 0 else ""
     whole, paise = divmod(abs(value), 1)
     text = f"₹{group_indian(int(whole))}"
