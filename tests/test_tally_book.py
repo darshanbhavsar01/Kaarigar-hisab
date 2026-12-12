@@ -108,6 +108,9 @@ def test_rejected_out_of_a_total() -> None:
     assert le.accepted_out_of(10, 10) == 0
     with pytest.raises(le.LedgerError):
         le.accepted_out_of(10, 11)
+    for total, rejected in ((0, 0), (-5, 1), (10, -1)):  # nothing given, or a negative part
+        with pytest.raises(le.LedgerError):
+            le.accepted_out_of(total, rejected)
 
 
 @pytest.mark.parametrize(
@@ -135,6 +138,9 @@ def test_split_limit_and_money() -> None:
     with pytest.raises(le.LedgerError):
         ls.check_split(batch(), [], [])
     assert ls.helper_amount(150, D("2.50")) == D("375.00")
+    for pieces in (0, -3):
+        with pytest.raises(le.LedgerError):
+            ls.helper_amount(pieces, D("2.50"))
 
 
 def test_clock_is_india_time() -> None:

@@ -8,9 +8,9 @@ import pytest
 from pydantic import BaseModel
 
 from app.ai import extract as ex
-from app.ai.llm import AllProvidersFailed
+from app.ai.llm import AllProvidersFailed, NoProviderConfigured
 from app.ai.prompts import build_system_prompt
-from app.schemas import ParsedEvent
+from app.schemas import ParsedEvent, ParsedSplit, SplitShare
 
 FIXTURES = Path(__file__).parent / "fixtures" / "extract"
 
@@ -87,3 +87,14 @@ def test_extract_uses_chain_and_maps_failure(monkeypatch: pytest.MonkeyPatch) ->
     monkeypatch.setattr(ex, "get_chain", lambda: _FakeChain(AllProvidersFailed()))
     with pytest.raises(ex.ExtractionFailed):
         ex.extract("hello", [], [])
+
+
+def test_split_extract_uses_chain_and_maps_failure(monkeypatch: pytest.MonkeyPatch) -> None:
+    split = ParsedSplit(shares=[SplitShare(helper="Asha", pieces=150)])
+    monkeypatch.setattr(ex, "get_chain", lambda: _FakeChain(split))
+    assert ex.get_split_extractor()("150 Asha ko", ["Asha"]) is split
+    for failure, raised in ((NoProviderConfigured(), ex.AIKeyMissing),
+                            (AllProvidersFailed(), ex.ExtractionFailed)):  # fmt: skip
+        monkeypatch.setattr(ex, "get_chain", lambda f=failure: _FakeChain(f))
+        with pytest.raises(raised):
+            ex.extract_split("150 Asha ko", [])
