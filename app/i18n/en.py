@@ -803,4 +803,8 @@ STRINGS: dict[str, str] = {
     "done_work": "Finished work ({n})",
     "more_payments": "{n} earlier payments",
     "event_handed_back_by": "{karigar} gave back {pieces} pieces unworked",
+    "err_title": "Something went wrong",
+    "err_body": "This was our mistake, not yours. Please try again in a moment.",
+    "err_code": "If it keeps happening, tell us this code:",
+    "err_home": "Go to Home",
 }

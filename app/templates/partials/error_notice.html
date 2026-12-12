@@ -1,0 +1,12 @@
+{% from "partials/ui.html" import icon %}
+{# A tap that failed on the server: said here instead of the button silently doing nothing. #}
+<div x-data="{ open: true }" x-show="open" role="alert"
+     class="fixed inset-x-0 bottom-48 z-50 mx-auto flex w-[calc(100%-2rem)] max-w-[448px] items-start gap-3 rounded-card border border-border bg-warning-soft p-4">
+  <span class="text-warning">{{ icon("circle-alert") }}</span>
+  <div class="flex-1">
+    <p class="text-body font-semibold">{{ t.err_title }}</p>
+    <p class="text-label">{{ t.err_body }}</p>
+    <p class="mt-1 text-caption text-text-muted">{{ t.err_code }} <span class="num font-semibold">{{ ref }}</span></p>
+  </div>
+  <button type="button" @click="open = false" class="-mr-2 -mt-2 min-h-12 min-w-12 text-caption text-text-muted">{{ t.close }}</button>
+</div>

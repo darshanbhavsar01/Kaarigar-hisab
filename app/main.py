@@ -10,6 +10,7 @@ from sqlmodel import Session
 
 from app.config import get_settings
 from app.db import get_engine, init_db
+from app.errors import server_error, setup_logging
 from app.routers import (
     admin,
     auth,
@@ -80,15 +81,21 @@ async def _keep_unlocked(request: Request, call_next):
 
 def create_app() -> FastAPI:
     settings = get_settings()
+    prod = settings.app_env == "prod"
+    setup_logging(as_json=prod)
+    # The API description is for local work only; in production it would map every route.
     app = FastAPI(
         title="Kaarigar Hisaab",
-        docs_url=None if settings.app_env == "prod" else "/docs",
+        docs_url=None if prod else "/docs",
+        redoc_url=None if prod else "/redoc",
+        openapi_url=None if prod else "/openapi.json",
         lifespan=lifespan,
     )
     app.mount("/static", StaticFiles(directory=APP_DIR / "static"), name="static")
     app.add_exception_handler(NeedsOnboarding, _to_onboarding)  # type: ignore[arg-type]
     app.add_exception_handler(NeedsUnlock, _to_unlock)  # type: ignore[arg-type]
     app.add_exception_handler(WrongPortal, _to_own_portal)  # type: ignore[arg-type]
+    app.add_exception_handler(Exception, server_error)
     app.middleware("http")(_keep_unlocked)
 
     # Cloud Run's front end reserves /healthz on run.app URLs, so /health is the one to

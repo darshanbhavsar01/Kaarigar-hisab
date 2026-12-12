@@ -643,6 +643,10 @@ STRINGS: dict[str, str] = {
     "onb_other_mode": "कारीगर नहीं हैं? यहाँ चुनिए",
     "onb_mic": "दबाइए और नाम बोलिए",
     "onb_mic_sheth": "दबाइए और नाम बोलिए",
+    "err_title": "कुछ गड़बड़ हो गई",
+    "err_body": "यह हमारी गलती है, आपकी नहीं। थोड़ी देर में फिर से कोशिश करें।",
+    "err_code": "बार बार हो तो यह कोड बताएं:",
+    "err_home": "होम पर जाएं",
 }
 
 # Common work types in her script, keyed by the stored item name in lower case.

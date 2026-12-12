@@ -743,4 +743,8 @@ STRINGS: dict[str, str] = {
     "done_work": "Pura hua kaam ({n})",
     "more_payments": "{n} purane payment",
     "event_handed_back_by": "{karigar} ne {pieces} piece bina kaam wapas kiye",
+    "err_title": "Kuch gadbad ho gayi",
+    "err_body": "Yeh hamari galti hai, aapki nahi. Thodi der mein phir se koshish karein.",
+    "err_code": "Baar baar ho to yeh code batayein:",
+    "err_home": "Home par jaayein",
 }
